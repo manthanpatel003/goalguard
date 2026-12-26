@@ -1,0 +1,24 @@
+# Build output
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+.idea/
+__pycache__/
+
+# Signing keys never belong in the repository
+*.jks
+*.keystore
+
+# GoalGuard Control's own setting (where adb is on this computer)
+laptop/control/settings.json
+laptop/control/platform-tools/
+
+# Personal: the owner's own goal document and working notes about their phone.
+# Delete these two lines only if you mean to publish them.
+/GOAL.md
+/notes/
+
+# Assistant tooling
+.claude/

@@ -1,0 +1,94 @@
+package com.goalguard.app
+
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Process
+import java.time.LocalDate
+
+/** [usedMs] is null when Android no longer has records for that day. */
+data class DayUsage(val date: LocalDate, val usedMs: Long?)
+
+data class Usage(val usedMs: Long = 0, val inForeground: Boolean = false, val spans: List<LongRange> = emptyList())
+
+fun hasUsageAccess(context: Context): Boolean {
+    val ops = context.getSystemService(AppOpsManager::class.java)
+    val mode = ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+    return mode == AppOpsManager.MODE_ALLOWED
+}
+
+/** Reads Instagram's foreground time from Android's own usage events, incrementally. Not thread-safe. */
+class UsageReader(private val context: Context) {
+    private val manager = context.getSystemService(UsageStatsManager::class.java)
+    private val store = Store(context)
+    private var tracker = ForegroundTracker(0)
+    private var dayStart = -1L
+    private var lastEvent = 0L
+    private var rebuiltAt = 0L
+    private var home: String? = null
+
+    fun read(now: Long = System.currentTimeMillis()): Usage {
+        val start = startOfDay(goalDay())
+        // Periodic full rebuild picks up any event that Android delivered late.
+        if (start != dayStart || now < lastEvent || now - rebuiltAt !in 0..REBUILD_MS) {
+            dayStart = start
+            tracker = ForegroundTracker(start)
+            lastEvent = start - LOOKBACK_MS
+            rebuiltAt = now
+            home = findHome()
+        }
+        val events = manager.queryEvents(lastEvent + 1, now + 1)
+        val e = UsageEvents.Event()
+        while (events != null && events.hasNextEvent()) {
+            events.getNextEvent(e)
+            lastEvent = maxOf(lastEvent, e.timeStamp)
+            toAppEvent(e)?.let(tracker::add)
+        }
+        val saved = store.spans
+        val spans = mergeSpans(tracker.spans(now), saved, start, now)
+        if (spans != saved) store.spans = spans
+        return Usage(spans.sumOf { it.last - it.first }, tracker.inForeground, spans)
+    }
+
+    /** The last seven days, oldest first, worked out from Android's own records. Nothing is saved. */
+    fun week(now: Long = System.currentTimeMillis()): List<DayUsage> {
+        val today = goalDay()
+        val days = (6L downTo 0L).map(today::minusDays)
+        val trackers = days.map { ForegroundTracker(startOfDay(it), startOfDay(it.plusDays(1))) }
+        if (home == null) home = findHome()
+        val events = manager.queryEvents(startOfDay(days.first()) - LOOKBACK_MS, now)
+        var first = Long.MAX_VALUE
+        val e = UsageEvents.Event()
+        while (events != null && events.hasNextEvent()) {
+            events.getNextEvent(e)
+            first = minOf(first, e.timeStamp)
+            toAppEvent(e)?.let { event -> trackers.forEach { it.add(event) } }
+        }
+        return days.mapIndexed { i, day -> DayUsage(day, if (startOfDay(day) >= first || day == today) trackers[i].usedMs(now) else null) }
+    }
+
+    private fun findHome(): String? = context.packageManager.resolveActivity(
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY,
+    )?.activityInfo?.packageName
+
+    private fun toAppEvent(e: UsageEvents.Event): AppEvent? = when (e.eventType) {
+        UsageEvents.Event.ACTIVITY_RESUMED -> when (e.packageName) {
+            INSTAGRAM -> AppEvent(e.timeStamp, EventKind.RESUMED, e.className.orEmpty())
+            home -> AppEvent(e.timeStamp, EventKind.ALL_STOPPED)
+            else -> null
+        }
+        UsageEvents.Event.ACTIVITY_PAUSED ->
+            if (e.packageName == INSTAGRAM) AppEvent(e.timeStamp, EventKind.PAUSED, e.className.orEmpty()) else null
+        UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN, UsageEvents.Event.DEVICE_STARTUP ->
+            AppEvent(e.timeStamp, EventKind.ALL_STOPPED)
+        else -> null
+    }
+
+    private companion object {
+        const val LOOKBACK_MS = 6 * 60 * 60 * 1000L
+        const val REBUILD_MS = 5 * 60 * 1000L
+    }
+}

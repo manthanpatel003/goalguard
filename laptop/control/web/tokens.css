@@ -1,0 +1,57 @@
+/*
+ * GoalGuard design tokens for the web. The colours are the ones the Android app uses (app/src/main/kotlin/ui/Theme.kt),
+ * written as light-dark(light, dark). A test in the app's test suite fails if the two drift apart.
+ */
+:root {
+  /* Follows the computer's light or dark setting. A page can also ask for one: <html data-theme="dark">. */
+  color-scheme: light dark;
+  --primary: light-dark(#1F6B59, #8FD3BF);
+  --on-primary: light-dark(#FFFFFF, #00382C);
+  --primary-container: light-dark(#B2EEDB, #1E4F43);
+  --on-primary-container: light-dark(#002019, #B2EEDB);
+  --secondary-container: light-dark(#CDE8DE, #354B44);
+  --on-secondary-container: light-dark(#07201A, #CFE9DF);
+  --surface: light-dark(#F6FAF7, #0F1513);
+  --on-surface: light-dark(#171D1B, #DEE4E0);
+  --on-surface-variant: light-dark(#3F4945, #BFC9C4);
+  --surface-container-low: light-dark(#F0F5F1, #171D1B);
+  --surface-container: light-dark(#EAEFEB, #1B211F);
+  --surface-container-highest: light-dark(#DEE4E0, #303634);
+  --inverse-surface: light-dark(#2C3230, #DEE4E0);
+  --inverse-on-surface: light-dark(#EDF2EE, #2C3230);
+  --outline: light-dark(#6F7975, #89938E);
+  --outline-variant: light-dark(#BFC9C4, #3F4945);
+  --error: light-dark(#B3261E, #F2B8B5);
+  --error-container: light-dark(#F9DEDC, #8C1D18);
+  --on-error-container: light-dark(#410E0B, #F9DEDC);
+  --success: light-dark(#1F6B59, #8FD3BF);
+  --warning: light-dark(#7C5800, #F0BF6C);
+  --warning-container: light-dark(#FFDEA6, #4A3500);
+  --on-warning-container: light-dark(#271900, #FFDEA6);
+
+  /* The warning screen is always the same, in light and dark. */
+  --ink: #050505;
+  --blood: #C4121A;
+  --blood-text: #FF3B3B;
+  --bone: #F3EADB;
+  --bone-dim: #B9B0A3;
+
+  /* Space on a 4 grid, shapes and type, as in the app. */
+  --space-xs: 4px;
+  --space-s: 8px;
+  --space-sm: 12px;
+  --space-m: 16px;
+  --space-l: 24px;
+  --space-xl: 32px;
+  --space-xxl: 48px;
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 20px;
+  --radius-xl: 28px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-poster: "Arial Narrow", "Roboto Condensed", "Helvetica Neue Condensed", Impact, sans-serif;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

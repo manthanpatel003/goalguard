@@ -1,0 +1,221 @@
+package com.goalguard.app
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+
+private const val TAG = "GoalGuard"
+private const val CHANNEL_STATUS = "status"
+
+/**
+ * Counts Instagram time and applies the limit. Runs inside [OwnerService] when GoalGuard manages the phone,
+ * otherwise inside [GuardService], or in [MonitorService] while that is off.
+ * With [woken] true the guard calls [wake] when Instagram opens, so it can rest the rest of the time and save battery.
+ * With [suspends] true Android keeps a blocked Instagram shut, so only its opening has to be noticed.
+ * It never holds the phone awake: its timer stands still while the phone sleeps.
+ */
+class Monitor(private val context: Context, private val woken: Boolean, private val suspends: Boolean = false) {
+    private val thread = HandlerThread("monitor").apply { start() }
+    private val handler = Handler(thread.looper)
+    private val reader = UsageReader(context)
+    private val filter = WebFilter(context, handler)
+    private var lastIntervention = 0L
+    private var wokenAt = -WAKE_GAP_MS
+
+    /** True while Instagram is being timed, so further events need no work. */
+    @Volatile private var timing = false
+    @Volatile private var again = false
+
+    private val look = Runnable { tick() }
+
+    private val screenOn = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = check()
+    }
+
+    fun start() {
+        context.registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON))
+        filter.start()
+        check()
+    }
+
+    fun stop() {
+        context.unregisterReceiver(screenOn)
+        filter.stop()
+        thread.quit()
+    }
+
+    /** Called from the main thread for events from Instagram. */
+    fun wake() {
+        val now = SystemClock.elapsedRealtime()
+        if (timing || now - wokenAt < WAKE_GAP_MS) return
+        wokenAt = now
+        // Android's usage record can follow a moment after the event, so it looks twice.
+        again = true
+        check()
+    }
+
+    private fun check() {
+        handler.removeCallbacks(look)
+        handler.post(look)
+    }
+
+    private fun tick() {
+        handler.removeCallbacks(look)
+        var rest = 3_000L
+        try {
+            val awake = context.getSystemService(PowerManager::class.java).isInteractive
+            val access = hasUsageAccess(context)
+            val usage = if (access) reader.read() else Usage()
+            val block = Enforcer.apply(context, usage)
+            val store = Store(context)
+            val now = System.currentTimeMillis()
+            val limits = store.limits
+            val left = minOf(limits.sessionMs - LimitPolicy.session(usage.spans, now, limits).usedMs, limits.dailyMs - usage.usedMs)
+            if (!usage.inForeground) Widgets.refresh(context, access, usage.usedMs)
+            store.heartbeat = now
+            timing = awake && usage.inForeground
+            rest = LimitPolicy.restMs(timing, block != Block.NONE, left, awake, woken, suspends)
+            // Instagram returns on time after a break.
+            if (block == Block.BREAK && awake) rest = minOf(rest, (store.breakUntil - now).coerceAtLeast(500))
+            if (timing && block != Block.NONE) intervene()
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Monitor check failed", e) // The heartbeat goes stale, which the dashboard reports.
+        }
+        if (again && !timing) rest = 1_000
+        again = false
+        handler.postDelayed(look, rest)
+    }
+
+    private fun intervene() {
+        val now = System.currentTimeMillis()
+        if (now - lastIntervention in 0..2_500) return
+        lastIntervention = now
+        if (GuardService.stopInstagram()) return
+        // Opened behind the lock screen, so the owner's words are the first thing seen after unlocking.
+        val delay = if (Enforcer.lockScreen(context)) 700L else 0L
+        Handler(Looper.getMainLooper()).postDelayed({ showReminder(context, website = false) }, delay)
+    }
+
+    private companion object {
+        const val WAKE_GAP_MS = 2_000L
+    }
+}
+
+/**
+ * Fallback while Accessibility access is off. Android requires a notification for this service and lists it under active apps,
+ * so it ends as soon as [GuardService] can do the counting without either.
+ */
+class MonitorService : Service() {
+    private val monitor by lazy { Monitor(this, woken = false) }
+    private val main = Handler(Looper.getMainLooper())
+
+    override fun onBind(intent: Intent?) = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannels(this)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val status = Notification.Builder(this, CHANNEL_STATUS)
+            .setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle("GoalGuard is watching your limits")
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, status, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else startForeground(1, status)
+        inForeground = true
+        monitor.start()
+        main.postDelayed(::warnIfGuardDied, 20_000)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        scheduleReset(this)
+        if (GuardService.running || Enforcer.isDeviceOwner(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        inForeground = false
+        monitor.stop()
+        super.onDestroy()
+    }
+
+    /** Android does not reconnect the guard after the app was stopped, and its switch still looks on. */
+    private fun warnIfGuardDied() {
+        if (!GuardService.running && Store(this).guardWanted) notifyGuardOff(this)
+    }
+
+    companion object {
+        fun createChannels(context: Context) = context.getSystemService(NotificationManager::class.java).createNotificationChannels(
+            listOf(
+                NotificationChannel(CHANNEL_STATUS, "Protection status", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CHANNEL_ALERT, "Reminders", NotificationManager.IMPORTANCE_HIGH),
+            ),
+        )
+
+        fun start(context: Context) {
+            if (GuardService.running || Enforcer.isDeviceOwner(context)) return // Android keeps those running itself.
+            try {
+                context.startForegroundService(Intent(context, MonitorService::class.java))
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Android refused a background start", e)
+            }
+        }
+
+        /** Only stops a service that already showed its notification; one still starting leaves by itself in onStartCommand. */
+        fun retire(context: Context) {
+            if (inForeground) context.stopService(Intent(context, MonitorService::class.java))
+        }
+
+        @Volatile private var inForeground = false
+
+        fun scheduleReset(context: Context) {
+            val pending = PendingIntent.getBroadcast(
+                context, 0, Intent(context, ResetReceiver::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, startOfDay(goalDay().plusDays(1)) + 1_000, pending,
+            )
+        }
+    }
+}
+
+/** Re-checks today's rules now. Runs without the service, so a reset never depends on it. */
+private fun refresh(context: Context) {
+    Enforcer.apply(context, if (hasUsageAccess(context)) UsageReader(context).read() else Usage())
+    MonitorService.scheduleReset(context)
+    MonitorService.start(context)
+}
+
+class ResetReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = refresh(context)
+}
+
+class SystemEventReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> refresh(context)
+        }
+    }
+}
