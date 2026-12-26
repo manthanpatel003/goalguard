@@ -44,8 +44,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ['3.9', '3.13']
+        # The oldest supported Python is checked on Windows: GitHub's Linux machines no longer offer 3.9.
+        include:
+          - {os: windows-latest, python: '3.9'}
+          - {os: windows-latest, python: '3.13'}
+          - {os: ubuntu-latest, python: '3.13'}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
