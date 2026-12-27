@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import goalguard_control as gc  # noqa: E402
 
 STATUS = {
-    "app": "0.5.2", "now": 1767979200000, "daily": 60, "session": 5, "break": 30, "resetHour": 3, "usedMs": 1020000,
+    "app": "0.5.3", "now": 1767979200000, "daily": 60, "session": 5, "break": 30, "resetHour": 3, "usedMs": 1020000,
     "sessionUsedMs": 132000, "inUse": False, "block": "NONE", "breakUntil": 0, "resetAt": 1768014000000, "counting": True,
     "watching": True, "mode": "filter", "filter": "family.cloudflare-dns.com", "paused": False, "admin": True, "missing": [],
     "message": 'He said "stop".\nNow.', "week": [None, 38, 47, 63, 41, 52, 17], "error": None,
