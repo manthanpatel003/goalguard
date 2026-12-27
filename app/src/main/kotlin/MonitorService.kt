@@ -47,7 +47,10 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
     private val look = Runnable { tick() }
 
     private val screenOn = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = check()
+        override fun onReceive(c: Context, i: Intent) {
+            check()
+            handler.post(filter::screenOn)
+        }
     }
 
     fun start() {

@@ -1,5 +1,6 @@
 package com.goalguard.app
 
+import com.goalguard.app.FilterFallback.Companion.CONFIRM_MS
 import com.goalguard.app.FilterFallback.Companion.HELD_MS
 import com.goalguard.app.FilterFallback.Companion.MAX_RETRY_MS
 import com.goalguard.app.FilterFallback.Companion.PATIENCE_MS
@@ -15,7 +16,16 @@ class FilterFallbackTest {
     private var now = 1_000_000L
 
     private fun later(ms: Long) { now += ms }
-    private fun verdict(works: Boolean) = f.verdict(works, now)
+    private var on: String? = null
+
+    /** The phone moves to [network], which has internet or not. Android takes any Wi-Fi with internet over mobile data. */
+    private fun connect(network: String? = "wifi", works: Boolean) {
+        on = network
+        f.network(network, works, now, rank = if (network == "mobile") 0 else 1)
+    }
+
+    /** Android changes its mind about the network the phone is on. */
+    private fun verdict(works: Boolean) = f.network(on, works, now)
 
     /** Lets the waiting time pass and answers it, as the phone's timer would. */
     private fun waitOut(wanted: Boolean = true): Long {
@@ -27,14 +37,16 @@ class FilterFallbackTest {
 
     /** A network that refuses private DNS: no internet with blocking, internet without. */
     private fun connectToRefusingNetwork() {
-        f.reset()
-        verdict(false)
+        connect(works = false)
         assertEquals(PATIENCE_MS, waitOut())
         assertTrue(f.relaxed)
         verdict(true)
     }
 
-    /** Blocking returns, the internet goes within seconds, and blocking steps aside again. Returns the wait for the next try. */
+    /**
+     * Blocking returns, the internet goes within seconds, blocking steps aside again and the internet is back at once.
+     * Returns the wait for the next try, counted from the moment blocking stepped aside.
+     */
     private fun tryAndFail(): Long {
         waitOut()
         assertFalse("blocking is being tried", f.relaxed)
@@ -42,21 +54,32 @@ class FilterFallbackTest {
         verdict(false)
         assertEquals("known cause, short wait", SHORT_PATIENCE_MS, waitOut())
         assertTrue(f.relaxed)
-        val next = f.at!! - now
+        val aside = now
+        later(2_000)
         verdict(true)
-        return next
+        return f.at!! - aside
+    }
+
+    /** The same start, but the internet takes [backAfter] to return, as after an outage that had another cause. */
+    private fun tryAndLoseTheInternet(backAfter: Long) {
+        waitOut()
+        assertFalse(f.relaxed)
+        later(60_000)
+        verdict(false)
+        assertEquals(SHORT_PATIENCE_MS, waitOut())
+        assertTrue(f.relaxed)
+        later(backAfter)
+        verdict(true)
     }
 
     @Test fun `a network with internet keeps blocking on and waits for nothing`() {
-        f.reset()
-        verdict(true)
+        connect(works = true)
         assertFalse(f.relaxed)
         assertNull(f.at)
     }
 
     @Test fun `a short loss of internet changes nothing`() {
-        f.reset()
-        verdict(true)
+        connect(works = true)
         verdict(false)
         assertEquals(now + PATIENCE_MS, f.at)
         later(PATIENCE_MS - 1)
@@ -66,8 +89,7 @@ class FilterFallbackTest {
     }
 
     @Test fun `after a sign-in page blocking is back within seconds`() {
-        f.reset()
-        verdict(false)
+        connect(works = false)
         waitOut()
         assertTrue("stepped aside while the owner signs in", f.relaxed)
         later(40_000)
@@ -77,9 +99,19 @@ class FilterFallbackTest {
         assertNull("and nothing more to wait for", f.at)
     }
 
-    @Test fun `a weak signal brings blocking back every time`() {
-        f.reset()
+    @Test fun `a sign-in that takes only seconds is not held against the network`() {
+        connect(works = false)
+        waitOut()
+        // The internet is back right after blocking stepped aside, but blocking had not been tried and lost before.
+        later(3_000)
         verdict(true)
+        assertEquals(SOON_MS, waitOut())
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `a weak signal brings blocking back every time`() {
+        connect(works = true)
         repeat(4) {
             later(HELD_MS + 1)
             verdict(false)
@@ -92,11 +124,63 @@ class FilterFallbackTest {
         }
     }
 
+    @Test fun `two outages close together on a good network do not turn blocking off for long`() {
+        connect(works = false)
+        waitOut()
+        later(30_000)
+        verdict(true)
+        // Blocking is back, and a minute later the signal drops again for a minute. That is not the blocking's doing.
+        tryAndLoseTheInternet(backAfter = 52_000)
+        assertEquals("back within seconds, not in ten minutes", SOON_MS, waitOut())
+        assertFalse(f.relaxed)
+        // Once blocking has held for a while, an outage is never held against it, however fast the internet returns.
+        repeat(5) {
+            later(HELD_MS)
+            verdict(false)
+            assertEquals(PATIENCE_MS, waitOut())
+            later(3_000)
+            verdict(true)
+            assertEquals(SOON_MS, waitOut())
+            assertFalse(f.relaxed)
+        }
+    }
+
+    @Test fun `only the internet returning right after blocking stepped aside proves a refusal`() {
+        connect(works = false)
+        waitOut()
+        verdict(true)
+        tryAndLoseTheInternet(backAfter = CONFIRM_MS + 1)
+        assertEquals("a moment too late to be the blocking's doing", now + SOON_MS, f.at)
+
+        tryAndLoseTheInternet(backAfter = CONFIRM_MS)
+        assertEquals("just in time: it was", now - CONFIRM_MS + RETRY_MS, f.at)
+    }
+
+    @Test fun `three tries in a row that end early need no further proof`() {
+        connect(works = false)
+        waitOut()
+        verdict(true)
+        // A network that refuses blocking and is also slow to come back each time.
+        repeat(2) {
+            tryAndLoseTheInternet(backAfter = CONFIRM_MS + 1)
+            assertEquals(now + SOON_MS, f.at)
+        }
+        waitOut()
+        later(4_000)
+        verdict(false)
+        waitOut()
+        assertTrue(f.relaxed)
+        val next = now + RETRY_MS
+        assertEquals(next, f.at)
+        later(CONFIRM_MS + 1)
+        verdict(true)
+        assertEquals("the third time it stays aside until the next try", next, f.at)
+    }
+
     @Test fun `a network that refuses blocking is tried less and less often`() {
         connectToRefusingNetwork()
         assertEquals("the first try comes at once", now + SOON_MS, f.at)
         assertEquals(RETRY_MS, tryAndFail())
-        assertEquals("the internet is back, and blocking stays aside until its time", now + RETRY_MS, f.at)
         assertEquals(2 * RETRY_MS, tryAndFail())
         assertEquals(4 * RETRY_MS, tryAndFail())
         assertEquals(MAX_RETRY_MS, tryAndFail())
@@ -106,13 +190,13 @@ class FilterFallbackTest {
     @Test fun `on a refusing network the internet is gone for seconds, not for a patience every ten minutes`() {
         connectToRefusingNetwork()
         tryAndFail()
-        val before = now
+        val next = f.at!!
         waitOut()
         later(4_000)
         verdict(false)
         waitOut()
         assertTrue(f.relaxed)
-        assertTrue("one try costs ${now - before - RETRY_MS} ms", now - before - RETRY_MS < PATIENCE_MS)
+        assertTrue("one try costs ${now - next} ms", now - next < PATIENCE_MS)
     }
 
     @Test fun `a network that starts to accept blocking is believed`() {
@@ -132,9 +216,43 @@ class FilterFallbackTest {
         assertFalse(f.relaxed)
     }
 
-    @Test fun `a network with no internet at all is tried every ten minutes`() {
-        f.reset()
+    @Test fun `the internet returning with blocking on clears a network's name`() {
+        connectToRefusingNetwork()
+        tryAndFail()
+        tryAndFail()
+        // The next try comes while there is no internet at all, and then the internet returns with blocking on.
+        later(60_000)
         verdict(false)
+        waitOut()
+        assertFalse(f.relaxed)
+        later(5_000)
+        verdict(true)
+        assertNull(f.at)
+        // From here on it is a network like any other.
+        later(60_000)
+        verdict(false)
+        assertEquals(PATIENCE_MS, waitOut())
+        later(60_000)
+        verdict(true)
+        assertEquals(SOON_MS, waitOut())
+        assertFalse(f.relaxed)
+    }
+
+    @Test fun `internet lost just inside the proving time is judged the same way a few seconds later`() {
+        connect(works = false)
+        waitOut()
+        verdict(true)
+        waitOut()
+        later(HELD_MS - 1)
+        verdict(false)
+        assertEquals("lost early, so the wait is short", SHORT_PATIENCE_MS, waitOut())
+        later(1_000)
+        verdict(true)
+        assertEquals("and it still counts as early when blocking steps aside", now - 1_000 + RETRY_MS, f.at)
+    }
+
+    @Test fun `a network with no internet at all is tried every ten minutes`() {
+        connect(works = false)
         waitOut()
         repeat(3) {
             assertTrue(f.relaxed)
@@ -164,18 +282,310 @@ class FilterFallbackTest {
         connectToRefusingNetwork()
         tryAndFail()
         tryAndFail()
-        f.reset()
+        connect("mobile", true)
         assertFalse(f.relaxed)
         assertNull(f.at)
+        // It refuses blocking too: no internet within seconds of blocking coming on, internet as it steps aside.
+        later(4_000)
         verdict(false)
+        assertEquals("blocking came on with the move, so the cause is known and the wait short", SHORT_PATIENCE_MS, waitOut())
+        val aside = now
+        later(2_000)
+        verdict(true)
+        assertEquals("its first refusal, whatever the other network has done", aside + RETRY_MS, f.at)
+    }
+
+    @Test fun `a network that fails with nowhere else to go is judged like any other`() {
+        moveToMobileFromRefusingWifi()
+        // The Wi-Fi is gone for good. Mobile data loses its internet too, and gets it back a minute later.
+        later(HELD_MS)
+        verdict(false)
+        assertEquals("long after blocking came on: the usual patience", PATIENCE_MS, waitOut())
+        later(60_000)
+        verdict(true)
+        assertEquals(SOON_MS, waitOut())
+        assertFalse(f.relaxed)
+    }
+
+    @Test fun `what was learned about a network is still known when the phone comes back to it`() {
+        connectToRefusingNetwork()
+        tryAndFail()
+        val next = f.at
+        later(60_000)
+        connect("mobile", true)
+        assertFalse("blocking is on at once on the other network", f.relaxed)
+        // Mobile data goes. The Wi-Fi has no internet, as blocking has been on all the while.
+        later(60_000)
+        connect("wifi", false)
+        assertTrue("and aside again on the one that refuses it", f.relaxed)
+        assertEquals(next, f.at)
+        later(2_000)
+        verdict(true)
+        assertEquals("its internet coming back is nothing new", next, f.at)
+    }
+
+    @Test fun `a network that has internet although blocking was on all the while works with it`() {
+        connectToRefusingNetwork()
+        tryAndFail()
+        later(60_000)
+        connect("mobile", true)
+        // Blocking has been on for a minute on mobile data, and the Wi-Fi reports internet. It has stopped refusing.
+        later(60_000)
+        connect("wifi", true)
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `a network is tried afresh once its next try has come due`() {
+        connectToRefusingNetwork()
+        tryAndFail()
+        later(60_000)
+        connect("mobile", true)
+        later(RETRY_MS)
+        connect("wifi", true)
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `a network the phone is pushed off during its try is proven to refuse when its internet returns`() {
+        connectToRefusingNetwork()
+        waitOut()
+        assertFalse("blocking is being tried on Wi-Fi", f.relaxed)
+        // Android sees Wi-Fi fail and moves to mobile data before GoalGuard hears anything more about Wi-Fi.
+        later(4_000)
+        connect("mobile", true)
+        assertFalse("mobile data works with blocking, so it stays on", f.relaxed)
+        // Mobile data goes, and the phone is back on the Wi-Fi, which has no internet. Blocking steps aside for it.
+        later(30_000)
+        val back = now
+        connect("wifi", false)
+        assertTrue(f.relaxed)
+        later(3_000)
+        verdict(true)
+        assertEquals("and the next try is ten minutes away, not five seconds", back + RETRY_MS, f.at)
+    }
+
+    @Test fun `a network the phone left for a while during its try is not held to refuse blocking`() {
+        // A hotel Wi-Fi after its sign-in page: blocking is back on, and works.
+        connect(works = false)
+        waitOut()
+        later(40_000)
+        verdict(true)
+        waitOut()
+        assertFalse(f.relaxed)
+        // A minute later the Wi-Fi stumbles and Android uses mobile data for a while. Blocking stays on there.
+        later(60_000)
+        connect("mobile", true)
+        assertFalse(f.relaxed)
+        later(60_000)
+        connect("wifi", true)
+        assertFalse("the Wi-Fi has internet with blocking on, so nothing is held against it", f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `a split-second hop to the other network does not undo what was just seen`() {
+        connectToRefusingNetwork()
+        waitOut()
+        later(4_000)
+        verdict(false)
+        assertEquals(SHORT_PATIENCE_MS, waitOut())
+        val aside = now
+        // Mobile data has its internet back first. Android hops there and, as the Wi-Fi follows, straight back.
+        later(7_000)
+        connect("mobile", true)
+        assertFalse("blocking came on with the hop", f.relaxed)
+        later(40)
+        connect("wifi", true)
+        assertTrue(f.relaxed)
+        assertEquals("the Wi-Fi's internet came back as blocking stepped aside: it refuses", aside + RETRY_MS, f.at)
+    }
+
+    @Test fun `a new network that refuses blocking, next to one known to, does not send blocking on and off`() {
+        // Mobile data refuses blocking, and that is known.
+        connect("mobile", false)
         waitOut()
         verdict(true)
-        assertEquals("the old network's refusals are forgotten", SOON_MS, waitOut())
+        tryAndFail()
+        val next = f.at
+        // A Wi-Fi connects. It has internet because blocking is aside, so Android moves to it, and blocking comes on.
+        later(60_000)
+        connect("wifi", true)
+        assertFalse(f.relaxed)
+        // It refuses blocking as well. Four seconds later Android is back on mobile data, which it still believes in.
+        later(4_000)
+        val left = now
+        connect("mobile", true)
+        assertTrue("mobile data is still known to refuse blocking", f.relaxed)
+        assertEquals(next, f.at)
+        // With blocking aside the Wi-Fi has internet again and Android returns to it. This time blocking stays aside.
+        later(2_000)
+        connect("wifi", true)
+        assertTrue(f.relaxed)
+        assertEquals(left + RETRY_MS, f.at)
+    }
+
+    /** Wi-Fi refuses blocking, blocking has stepped aside there, and mobile data is the first to have internet again. */
+    private fun moveToMobileFromRefusingWifi() {
+        connect(works = false)
+        waitOut()
+        assertTrue(f.relaxed)
+        later(2_000)
+        connect("mobile", true)
+        assertFalse("another network, so blocking is on", f.relaxed)
+    }
+
+    @Test fun `blocking that moved with the phone to a second refusing network is not tried there at every move`() {
+        moveToMobileFromRefusingWifi()
+        // Mobile data refuses blocking too. Five seconds later both are without internet, and Android is back on Wi-Fi.
+        later(5_000)
+        val left = now
+        connect("wifi", false)
+        assertTrue(f.relaxed)
+        // Mobile data is first again.
+        later(2_000)
+        connect("mobile", true)
+        assertTrue("this time blocking stays aside there", f.relaxed)
+        assertEquals(left + RETRY_MS, f.at)
+        // And when Wi-Fi follows, blocking gets its try there, as on any network where nothing is proven.
+        later(1_000)
+        connect("wifi", true)
+        assertEquals(SOON_MS, waitOut())
+        assertFalse(f.relaxed)
+    }
+
+    @Test fun `a network that had internet for a while with blocking on is not suspected when the phone leaves it`() {
+        moveToMobileFromRefusingWifi()
+        // The mobile signal goes, and the phone falls back on the Wi-Fi that has no internet.
+        later(60_000)
+        connect("wifi", false)
+        assertTrue("the Wi-Fi is still known", f.relaxed)
+        later(5_000)
+        connect("mobile", true)
+        assertFalse("blocking is on at once", f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `a network left within seconds for one without internet is suspected only for a moment`() {
+        moveToMobileFromRefusingWifi()
+        later(5_000)
+        connect("wifi", false)
+        // When mobile data returns, it is too late to have been the blocking's doing.
+        later(CONFIRM_MS + 1)
+        connect("mobile", true)
+        assertEquals("blocking is back within seconds", SOON_MS, waitOut())
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `leaving mobile data for a Wi-Fi with internet says nothing about mobile data`() {
+        // The Wi-Fi at home refuses blocking, and that is known.
+        connectToRefusingNetwork()
+        tryAndFail()
+        // At the edge of its range the phone is on mobile data for three seconds, with blocking on, and back.
+        later(60_000)
+        connect("mobile", true)
+        assertFalse(f.relaxed)
+        later(3_000)
+        connect("wifi", true)
+        assertTrue("the Wi-Fi is still known", f.relaxed)
+        // Ten seconds later it is out of range for good. Mobile data works with blocking, and has it back in seconds.
+        later(10_000)
+        connect("mobile", true)
+        assertEquals("not ten minutes: nothing was seen that speaks against mobile data", SOON_MS, waitOut())
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `a try that ran for a while with internet is a success, wherever the phone goes next`() {
+        connect(works = false)
+        waitOut()
+        verdict(true)
+        waitOut()
+        assertFalse("blocking is being tried", f.relaxed)
+        // Fifteen seconds later the Wi-Fi goes out of range. A network that refuses blocking would have shown it by now.
+        later(15_000)
+        connect("mobile", true)
+        later(5_000)
+        connect("wifi", true)
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `walking on to a network with internet is not held against the one left behind`() {
+        moveToMobileFromRefusingWifi()
+        // A few seconds on mobile data with blocking on, then the next Wi-Fi, and back.
+        later(8_000)
+        connect("office", true)
+        later(8_000)
+        connect("mobile", true)
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `a network left long after the phone moved to it is not suspected`() {
+        moveToMobileFromRefusingWifi()
+        later(HELD_MS)
+        connect("wifi", false)
+        later(2_000)
+        connect("mobile", true)
+        assertFalse(f.relaxed)
+    }
+
+    @Test fun `a network that was still connecting when the phone moved to it is not suspected`() {
+        connect(works = false)
+        waitOut()
+        connect("mobile", false)
+        assertEquals("the usual patience", now + PATIENCE_MS, f.at)
+        later(12_000)
+        verdict(true)
+        assertNull(f.at)
+        later(5_000)
+        connect("wifi", false)
+        later(2_000)
+        connect("mobile", true)
+        assertFalse(f.relaxed)
+    }
+
+    @Test fun `being told twice that there is no internet does not start the wait again`() {
+        connect(works = false)
+        val at = f.at
+        later(5_000)
+        verdict(false)
+        assertEquals(at, f.at)
+    }
+
+    @Test fun `a timer that fires before its time changes nothing`() {
+        connect(works = false)
+        val at = f.at
+        f.due(now + PATIENCE_MS - 1, wanted = true)
+        assertFalse(f.relaxed)
+        assertEquals(at, f.at)
+    }
+
+    @Test fun `turning blocking off forgets what was learned, with or without a timer running`() {
+        connectToRefusingNetwork()
+        tryAndFail()
+        connect("mobile", true)
+        f.forget()
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+        connect("wifi", false)
+        assertFalse("turned on again, blocking is tried on the Wi-Fi like on a new network", f.relaxed)
+        assertEquals(now + PATIENCE_MS, f.at)
+    }
+
+    @Test fun `with no network there is nothing to step aside for`() {
+        connectToRefusingNetwork()
+        connect(null, false)
+        assertFalse(f.relaxed)
+        // GoalGuard writes the setting back, which reports itself as a change of the setting.
+        f.turnedOn(now)
+        assertNull(f.at)
+        assertFalse(f.relaxed)
     }
 
     @Test fun `nothing steps aside while blocking is turned off`() {
-        f.reset()
-        verdict(false)
+        connect(works = false)
         waitOut(wanted = false)
         assertFalse(f.relaxed)
         assertNull(f.at)
@@ -189,17 +599,112 @@ class FilterFallbackTest {
     }
 
     @Test fun `turning blocking on where the internet works waits for nothing`() {
-        f.reset()
-        verdict(true)
+        connect(works = true)
         f.turnedOn(now)
         assertNull(f.at)
         assertFalse(f.relaxed)
     }
 
-    @Test fun `blocking turned off while aside is no longer aside`() {
+    @Test fun `blocking turned off while aside is no longer aside, on any network`() {
         connectToRefusingNetwork()
+        tryAndFail()
+        connect("mobile", false)
         waitOut(wanted = false)
         assertFalse(f.relaxed)
         assertNull(f.at)
+        connect("wifi", true)
+        assertFalse(f.relaxed)
+    }
+
+    /** One of the phone's two connections. A refusing one reacts to blocking after [down], and to its absence after [up]. */
+    private class Link(val kind: String, val down: Long, val up: Long) {
+        var name = kind
+        var ok = true
+        var changeAt: Long? = null
+    }
+
+    /**
+     * A phone with Wi-Fi and mobile data, as Android runs it. A network that refuses private DNS loses its internet a
+     * few seconds after blocking is on and has it back a few seconds after blocking steps aside. The phone uses Wi-Fi
+     * unless only mobile data has internet. Returns the seconds without working internet, and how often blocking
+     * changed, over [hours]. With [mobileFirst], mobile data is always the first to have its internet back. With
+     * [rejoin], the Wi-Fi reconnects every so often, which makes it a new network to Android.
+     */
+    private fun phone(refusing: Set<String>, hours: Int, mobileFirst: Boolean = false, rejoin: Boolean = false): Pair<Int, Int> {
+        val links = listOf(Link("wifi", down = 4_000, up = if (mobileFirst) 6_000 else 2_000), Link("mobile", down = 7_000, up = 3_000))
+        var using: Link? = null
+        var told: Boolean? = null
+        var strict = true
+        var offline = 0
+        var changes = 0
+        val start = now
+        val end = now + hours * 60 * MINUTE_MS
+        while (now < end) {
+            if (rejoin && (now - start) % (17 * MINUTE_MS) == 0L) links[0].name = "wifi ${now - start}"
+            for (link in links) {
+                val shouldWork = link.kind !in refusing || !strict
+                if (shouldWork == link.ok) link.changeAt = null
+                else if (link.changeAt == null) link.changeAt = now + if (shouldWork) link.up else link.down
+                if (link.changeAt?.let { it <= now } == true) {
+                    link.ok = shouldWork
+                    link.changeAt = null
+                }
+            }
+            val best = if (links[0].ok || !links[1].ok) links[0] else links[1]
+            if (best !== using || told != best.ok) {
+                using = best
+                told = best.ok
+                f.network(best.name, best.ok, now, rank = if (best.kind == "mobile") 0 else 1)
+            }
+            while (f.at?.let { it <= now } == true) f.due(now, wanted = true)
+            if (strict == f.relaxed) changes++
+            strict = !f.relaxed
+            // Names stop resolving on a refusing network the moment blocking is on, whatever Android still believes.
+            if (!best.ok || strict && best.kind in refusing) offline++
+            later(1_000)
+        }
+        return offline to changes
+    }
+
+    @Test fun `two networks that both refuse blocking do not send it on and off without end`() {
+        val (offline, changes) = phone(refusing = setOf("wifi", "mobile"), hours = 6)
+        // At first about a minute, then some seconds for each try: after 10, 20 and 40 minutes, then once an hour.
+        assertTrue("$offline s without internet in six hours", offline < 180)
+        assertTrue("blocking changed $changes times in six hours", changes < 30)
+    }
+
+    @Test fun `two refusing networks settle also when mobile data is always the first to recover`() {
+        val (offline, changes) = phone(refusing = setOf("wifi", "mobile"), hours = 6, mobileFirst = true)
+        // Each try now costs a second look at mobile data as well, and still only seconds.
+        assertTrue("$offline s without internet in six hours", offline < 300)
+        assertTrue("blocking changed $changes times in six hours", changes < 50)
+    }
+
+    @Test fun `two refusing networks settle also when the Wi-Fi keeps reconnecting`() {
+        // Every new connection is a network the phone has not met: about a minute until it is known, and no more.
+        val joins = 6 * 60 / 17 + 1
+        for (mobileFirst in listOf(false, true)) {
+            val (offline, changes) = FilterFallbackTest().phone(refusing = setOf("wifi", "mobile"), hours = 6, mobileFirst = mobileFirst, rejoin = true)
+            assertTrue("$offline s without internet over $joins connections", offline < joins * 60)
+            assertTrue("blocking changed $changes times over $joins connections", changes < joins * 8)
+        }
+    }
+
+    @Test fun `a Wi-Fi that keeps reconnecting and works with blocking is left alone`() {
+        val (offline, changes) = phone(refusing = setOf("mobile"), hours = 6, rejoin = true)
+        assertEquals(0, offline)
+        assertEquals(0, changes)
+    }
+
+    @Test fun `with one refusing network the phone moves to the other and blocking stays on`() {
+        val (offline, changes) = phone(refusing = setOf("wifi"), hours = 6)
+        assertEquals(0, changes)
+        assertTrue("$offline s without internet", offline < 10)
+    }
+
+    @Test fun `networks that accept blocking are left alone`() {
+        val (offline, changes) = phone(refusing = emptySet(), hours = 6)
+        assertEquals(0, offline)
+        assertEquals(0, changes)
     }
 }

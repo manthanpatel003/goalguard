@@ -1,6 +1,7 @@
 package com.goalguard.app
 
 import android.content.Context
+import android.content.SharedPreferences
 
 const val DEFAULT_MESSAGE = "STOP. You are losing your goal. Think about your mom, your family, the money you want to earn, " +
     "and the future you are building. Don't trade that future for this moment. Close this and reset."
@@ -54,8 +55,13 @@ class Store(context: Context) {
 
     /** The DNS service that blocks websites, or null while the laptop has not turned that on. */
     var filterHost: String?
-        get() = prefs.getString("filterHost", null)
-        set(v) = prefs.edit().putString("filterHost", v).apply()
+        get() = prefs.getString(FILTER_HOST, null)
+        set(v) = prefs.edit().putString(FILTER_HOST, v).apply()
+
+    /** Tells [listener] the name of every value that changes. Android keeps no reference to it, so the caller must. */
+    fun watch(listener: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.registerOnSharedPreferenceChangeListener(listener)
+
+    fun unwatch(listener: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.unregisterOnSharedPreferenceChangeListener(listener)
 
     /** The owner's own Private DNS setting, as "mode|host", to put back later. */
     var dnsBefore: String
@@ -113,4 +119,9 @@ class Store(context: Context) {
     var enforcementError: String?
         get() = prefs.getString("enforcementError", null)
         set(v) { if (v != enforcementError) prefs.edit().putString("enforcementError", v).apply() }
+
+    companion object {
+        /** The name [filterHost] is saved under, for those who [watch] it. */
+        const val FILTER_HOST = "filterHost"
+    }
 }

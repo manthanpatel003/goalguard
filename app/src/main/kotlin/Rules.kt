@@ -207,76 +207,207 @@ object LimitPolicy {
  * Some networks refuse private DNS, and there the phone has no internet for as long as blocking is on. GoalGuard has no
  * internet access to find out with, so it goes by what Android reports. A network without internet for [PATIENCE_MS] gets
  * blocking out of its way. If the internet then returns, blocking is put back within seconds, because most often the
- * cause was something else: a sign-in page, a weak signal. Only a network that works without blocking and stops working
- * right after it returns is taken to refuse it, and is tried again less and less often.
+ * cause was something else: a sign-in page, a weak signal. A network is taken to refuse blocking only on two signs
+ * together: the internet goes right after blocking returns, and is back right after it steps aside again. Such a network
+ * is tried again less and less often.
+ *
+ * What was learned is kept for each network. A phone moves between its Wi-Fi and its mobile data while both stay
+ * connected, and blocking that started from nothing at every move could go on and off without end. Android reports only
+ * the network in use, so for the one the phone has just left, leaving it is the sign: Android moves on when a network
+ * loses its internet. Unless it moved to a network it likes better, as from mobile data to a Wi-Fi, which says nothing.
+ * And a network that has internet although blocking was on all the while works with it.
  *
  * All times are milliseconds on a clock that stands still while the phone sleeps, like the monitor's own timer.
  */
 class FilterFallback {
-    /** Blocking has stepped aside on this network. */
-    var relaxed = false
-        private set
+    /** What is known about one network. */
+    private class Net {
+        var relaxed = false
+        var at: Long? = null
+        var works = false
 
-    /** When [due] wants to be called, or null while there is nothing to wait for. */
-    var at: Long? = null
-        private set
+        /** How many times in a row it has refused blocking. */
+        var refused = 0
 
-    private var works = false
-    private var refused = 0
-    private var backAt: Long? = null
+        /** How many tries in a row ended early, whether or not that was the blocking's doing. */
+        var early = 0
 
-    /** Another network, or none. Nothing is known about it yet. */
-    fun reset() {
-        relaxed = false
-        at = null
-        works = false
-        refused = 0
-        backAt = null
+        /**
+         * When blocking last came back on here with the internet working: on this network's own try, or because the
+         * phone moved here from a network where blocking was aside.
+         */
+        var backAt: Long? = null
+
+        /** The internet was reported gone while blocking was on. If it comes back then, this network accepts blocking. */
+        var lost = false
+
+        /** When blocking stepped aside under suspicion. The internet coming back fast then proves the refusal. */
+        var suspectAt: Long? = null
     }
 
-    /** Android changed its mind on whether this network has internet. */
-    fun verdict(works: Boolean, now: Long) {
-        this.works = works
-        at = when {
-            // Stepped aside and the internet is back. Unless this network is known to refuse blocking, it returns now.
-            relaxed -> if (works && refused == 0) minOf(at ?: Long.MAX_VALUE, now + SOON_MS) else at
-            works -> null
-            // Internet lost right after blocking came back is almost certainly its doing, so the wait is short.
-            else -> now + if (justBack(now)) SHORT_PATIENCE_MS else PATIENCE_MS
+    private var id: Any? = null
+    private var rank = 0
+    private var net = Net()
+
+    /** Networks the phone has moved away from while blocking was aside on them, until their next try is due. */
+    private val aside = HashMap<Any, Net>()
+
+    /** When blocking last came back on, on whichever network. For a moment after that Android's word can be out of date. */
+    private var onAt = 0L
+
+    /** Blocking has stepped aside on this network. */
+    val relaxed: Boolean get() = net.relaxed
+
+    /** When [due] wants to be called, or null while there is nothing to wait for. */
+    val at: Long? get() = net.at
+
+    /**
+     * Android's word on the network the phone uses: which one, and whether it has internet. With a null [id] the phone
+     * uses none. [id] only has to tell networks apart. [rank] is higher for a kind of network that Android takes
+     * whenever it has internet, whatever the state of the one it leaves: a Wi-Fi over mobile data.
+     */
+    fun network(id: Any?, works: Boolean, now: Long, rank: Int = 0) {
+        if (id != this.id) move(id, works, now, rank)
+        if (id != null) verdict(works, now)
+    }
+
+    private fun move(id: Any?, works: Boolean, now: Long, rank: Int) {
+        val wasAside = net.relaxed
+        this.id?.let { old ->
+            val backAt = net.backAt
+            if (!net.relaxed && backAt != null && now - backAt < HELD_MS) {
+                when {
+                    // Blocking has been on here for a while and the internet never went: this network works with it.
+                    net.works && now - backAt >= STALE_MS -> accepted()
+                    // Android likes the new network better, so the move says nothing about this one. Blocking was on
+                    // here too short a time to know, and gets its try when the phone is back.
+                    id != null && works && rank > this.rank -> relax(now, suspect = false)
+                    // Left right after blocking came back on here. That counts like being told that the internet is gone.
+                    else -> stepAside(now)
+                }
+            }
+            if (net.relaxed) aside[old] = net
+        }
+        // A network whose next try has come due starts clean.
+        aside.values.removeAll { (it.at ?: 0L) <= now }
+        this.id = id
+        this.rank = rank
+        val known = id?.let(aside::remove)
+        net = known ?: Net()
+        when {
+            // Nothing is held against this network. If blocking was aside where the phone came from, it comes back on by
+            // the move itself, and if the internet works here now, losing it soon will be a sign.
+            known == null -> if (wasAside) {
+                onAt = now
+                if (id != null && works) net.backAt = now
+            }
+            // Blocking was aside and stays aside. If the internet works here, verdict() looks at how soon that came.
+            wasAside -> Unit
+            // Blocking was on where the phone came from, and this network has internet all the same: it works with
+            // blocking. Unless blocking has only just come on, when that word can date from before.
+            works -> if (now - onAt >= STALE_MS) net = Net()
+            // No internet here, and it is only now that blocking steps aside for this network.
+            net.suspectAt != null -> net.suspectAt = now
+        }
+    }
+
+    private fun verdict(works: Boolean, now: Long) {
+        net.works = works
+        when {
+            net.relaxed -> if (works) {
+                val suspectAt = net.suspectAt
+                net.suspectAt = null
+                if (suspectAt != null && now - suspectAt <= CONFIRM_MS) {
+                    // Gone right after blocking returned, back right after it stepped aside: this network refuses it.
+                    net.refused++
+                    net.early = 0
+                    net.at = suspectAt + retryMs(net.refused)
+                } else if (net.refused == 0) {
+                    // Nothing is proven against this network, so blocking returns now.
+                    net.at = minOf(net.at ?: Long.MAX_VALUE, now + SOON_MS)
+                }
+            }
+            works -> {
+                net.at = null
+                // The internet came back with blocking on, so this network accepts it.
+                if (net.lost) accepted()
+            }
+            // Told once more that there is no internet: the wait that is running is not started again.
+            net.lost && net.at != null -> Unit
+            else -> {
+                net.lost = true
+                // Internet lost right after blocking came back is almost certainly its doing, so the wait is short.
+                net.at = now + if (justBack(now)) SHORT_PATIENCE_MS else PATIENCE_MS
+            }
         }
     }
 
     /** The time in [at] has come. With [wanted] false the owner has blocking turned off, and nothing steps aside. */
     fun due(now: Long, wanted: Boolean) {
+        if (!wanted) return forget()
+        if ((net.at ?: return) > now) return
         when {
-            !wanted -> {
-                relaxed = false
-                at = null
-                backAt = null
-            }
-            relaxed -> {
+            net.relaxed -> {
                 // Blocking gets another try. If the internet is there now, losing it soon after will be its doing.
-                relaxed = false
-                backAt = if (works) now else null
-                at = if (works) null else now + PATIENCE_MS
+                net.relaxed = false
+                net.suspectAt = null
+                net.lost = !net.works
+                net.backAt = if (net.works) now else null
+                net.at = if (net.works) null else now + PATIENCE_MS
+                onAt = now
             }
-            works -> at = null
-            else -> {
-                // After a long stretch of working, this network has shown that it accepts blocking.
-                if (backAt != null) refused = if (justBack(now)) refused + 1 else 0
-                relaxed = true
-                backAt = null
-                at = now + (RETRY_MS shl (refused - 1).coerceIn(0, 3)).coerceAtMost(MAX_RETRY_MS)
-            }
+            net.works -> net.at = null
+            else -> stepAside(now)
         }
     }
 
     /** The owner turned blocking on, or a setting changed. A network that is already without internet starts its wait. */
     fun turnedOn(now: Long) {
-        if (!relaxed && !works && at == null) at = now + PATIENCE_MS
+        if (id == null || net.relaxed || net.works || net.at != null) return
+        net.lost = true
+        net.at = now + PATIENCE_MS
     }
 
-    private fun justBack(now: Long) = backAt?.let { now - it < HELD_MS } == true
+    /** Blocking was turned off, or another service was chosen for it. What was learned no longer applies. */
+    fun forget() {
+        val works = net.works
+        net = Net().also { it.works = works }
+        aside.clear()
+    }
+
+    private fun stepAside(now: Long) {
+        // Internet lost just inside the time got the short wait, and still counts as early when that wait is over.
+        val early = justBack(now, SHORT_PATIENCE_MS)
+        // After a long stretch of working, this network has shown that it accepts blocking.
+        if (net.backAt != null && !early) accepted()
+        net.early = if (early) net.early + 1 else 0
+        // The same early end several times over is proof enough, without waiting for the second sign.
+        val proven = net.early >= MAX_EARLY
+        if (proven) {
+            net.refused++
+            net.early = 0
+        }
+        relax(now, suspect = early && !proven)
+    }
+
+    private fun relax(now: Long, suspect: Boolean) {
+        net.suspectAt = if (suspect) now else null
+        net.relaxed = true
+        net.backAt = null
+        net.lost = false
+        net.at = now + retryMs(net.refused)
+    }
+
+    private fun accepted() {
+        net.refused = 0
+        net.early = 0
+        net.backAt = null
+        net.lost = false
+    }
+
+    private fun justBack(now: Long, slack: Long = 0) = net.backAt?.let { now - it < HELD_MS + slack } == true
+
+    private fun retryMs(refused: Int) = (RETRY_MS shl (refused - 1).coerceIn(0, 3)).coerceAtMost(MAX_RETRY_MS)
 
     companion object {
         const val PATIENCE_MS = 20_000L
@@ -287,6 +418,15 @@ class FilterFallback {
 
         /** Blocking that has run this long on a network without the internet failing is accepted there. */
         const val HELD_MS = 5 * MINUTE_MS
+
+        /** The internet returning this soon after blocking stepped aside was held back by the blocking. */
+        const val CONFIRM_MS = 30_000L
+
+        /** This many tries in a row that ended early count as a refusal, even without the second sign. */
+        const val MAX_EARLY = 3
+
+        /** Android needs some seconds to notice that blocking has cost a network its internet. Until then its word is old. */
+        const val STALE_MS = 10_000L
     }
 }
 
