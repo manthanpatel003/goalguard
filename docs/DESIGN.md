@@ -1,6 +1,6 @@
 # Design system
 
-One system for the phone app, its widgets, the laptop page and the project page.
+One system for the phone app, its widgets, GoalGuard Control and the project page.
 
 ## The idea: bars
 
@@ -8,16 +8,16 @@ Time is drawn as bars, and **a filled bar always means "still left"**. They empt
 
 | Bars | Mean | Where |
 |---|---|---|
-| Five | The minutes of one session | Home, the brand mark, the app icon, the laptop page |
-| One block per session | Today's allowance | Home, Limits, the today widget, the laptop page |
-| Seven | The last 7 days, with the limit as a dashed line | Limits, the weekly widget, the laptop page |
-| Three | How strong the lock is | Protection, the laptop page |
+| Five | The minutes of one session | Home, the brand mark, the app icon, GoalGuard Control |
+| One block per session | Today's allowance | Home, Limits, the today widget, GoalGuard Control |
+| Seven | The last 7 days, with the limit as a dashed line | Limits, the weekly widget, GoalGuard Control |
+| Three | How strong the lock is | Protection, GoalGuard Control |
 
 Nothing else decorates the app. The largest thing on any screen is the answer to "how much time do I have".
 
 ## What comes first
 
-Home answers, in this order: time left, whether protection is running, the one next thing to do, today, your rules.
+Home answers, in this order: whether protection is running, time left, the one next thing to do, today, your rules.
 A break and the end of the day are their own states with their own words, never an error.
 
 ## Colour
@@ -82,7 +82,7 @@ slide. Everything follows Android's "Remove animations" setting and the browser'
 ## Layout
 
 Below 600dp wide: a navigation bar. From 600dp: a navigation rail, and Home shows a second column with the week
-instead of stretching. Text width is capped. The laptop page keeps the phone's live picture on the left and what can be
+instead of stretching. Text width is capped. GoalGuard Control keeps the phone's live picture on the left and what can be
 changed on the right, and becomes one column on a narrow window.
 
 ## Accessibility

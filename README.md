@@ -7,7 +7,7 @@
 **Five minutes of Instagram. Then your own words.**
 
 GoalGuard is an Android app that holds the Instagram app to the limit you set, blocks adult websites, and stops you
-with a reminder you wrote yourself. The limits can be changed only from your own laptop, through a USB cable.
+with a reminder you wrote yourself. The app has no switch for the limits: changing them takes your laptop and a cable.
 
 No account. No server. The app cannot use the internet at all.
 
@@ -28,9 +28,9 @@ No account. No server. The app cannot use the internet at all.
 |---|---|
 | For Android 10 and newer | For iPhone |
 | A timer for the Instagram app, with a break after every session | A limit for other apps, or for Instagram in a browser |
-| A block on adult websites in nearly every browser and app | A filter you cannot get around: a VPN goes past it |
+| A block on adult websites in nearly every browser and app | A block you cannot get around: a VPN goes past it |
 | Something you put on your own phone | A way to watch or limit someone else |
-| Set up once with a computer and a USB cable | Installed from a shop or by tapping a file |
+| Set up once with a computer and a USB cable | Installed from an app store or by tapping a file |
 
 ## What it does
 
@@ -39,27 +39,28 @@ No account. No server. The app cannot use the internet at all.
 - **A stop you feel.** When time is up the screen locks, and behind the lock waits your own reminder with a harsh
   picture. One button: put the phone down.
 - **Adult websites blocked**, in nearly every browser and app, using Android's own Private DNS setting.
-- **Limits you cannot change on the phone.** They are changed from a page on your laptop, with the phone on a cable.
+- **No switch for the limits in the app.** They are changed from a page on your laptop, with the phone on a cable.
   That distance is the feature.
 - **Two home-screen widgets**: today, and the last 7 days.
-- **Easy on the battery.** It holds no wake lock and does nothing while the phone sleeps. With the screen on it looks
-  at Android's own usage record a few times a minute, and more closely only while Instagram is open.
+- **Easy on the battery.** It never keeps the phone awake, and while the phone sleeps it does nothing but start the
+  new day at 3 AM. With the screen on it looks at Android's own usage record a few times a minute, and every few
+  seconds while Instagram is open, during a break and after the daily limit.
 
 ## The laptop page
 
 GoalGuard Control runs on your own computer and talks to the phone through the cable. It shows the phone live, and it
-is the only place where the limits, the reminder and website blocking are changed. It can also update the app and take
-it off the phone again.
+is where the limits are changed and website blocking is switched on and off. The reminder can be rewritten there or in
+the app. It can also update the app and take it off the phone again.
 
 <p align="center">
   <img src="docs/screenshots/control.png" width="92%" alt="GoalGuard Control: live time left, today, the last 7 days, and the limits as a sentence with editable numbers">
 </p>
 
-If the phone is not connected yet, the page walks you through it. The phone shows the same steps.
+If the phone is not connected yet, the page walks you through it. The phone shows its own side of the steps.
 
 <p align="center">
   <img src="docs/screenshots/control-connect.png" width="56%" alt="GoalGuard Control: the four steps of connecting a phone">
-  <img src="docs/screenshots/laptop.png" width="24%" alt="The same steps on the phone">
+  <img src="docs/screenshots/laptop.png" width="24%" alt="The phone's side of connecting, under Settings, Laptop control">
 </p>
 
 ## Get started
@@ -78,20 +79,23 @@ newer, and a USB cable that carries data. It takes about ten minutes.
    the app.
 5. Open GoalGuard on the phone and go through its three short setup screens. On the last one, do the first four steps
    and leave **Website blocking** and **Can't be stopped** to the laptop.
-6. On the laptop page, under Websites, choose **Turn blocking on**. That is [Instant lock](docs/PROTECTION.md).
+6. In GoalGuard Control, under Websites, choose **Turn blocking on**. That is [Instant lock](docs/PROTECTION.md), and
+   the phone now says **You're protected**.
 
-You can switch USB debugging off again afterwards. The limits keep working without it.
+Switch USB debugging off again afterwards. The limits keep working without it, and it shuts the door they are changed
+through.
 
 To look around without a phone, start it with `--demo`.
 
-The app is installed from a computer, not by tapping the APK. That is deliberate: it keeps a recovery command working,
+The app is installed from a computer, not by tapping its file (the APK). That is deliberate: it keeps a recovery command working,
 so a computer can always take GoalGuard off again. [SECURITY.md](SECURITY.md) explains it.
 
 ### Checking the download
 
 Every release lists the SHA-256 checksum of its files in `SHA256SUMS.txt`.
 
-    sha256sum -c SHA256SUMS.txt                        # Linux, and Mac with coreutils
+    sha256sum -c --ignore-missing SHA256SUMS.txt       # Linux
+    shasum -a 256 GoalGuard-Control-0.5.1.zip          # Mac, then compare by eye
     Get-FileHash GoalGuard-Control-0.5.1.zip           # Windows PowerShell, then compare by eye
 
 ### Updating
@@ -100,13 +104,13 @@ Download the new GoalGuard-Control, start it and connect the phone. Under Protec
 on the phone** when the phone's app is older.
 
 Releases are signed with a one-time key until the project has a permanent one, and Android refuses to install such a
-build over an older one. The page says so when it happens. Choose **Remove GoalGuard**, then install: the limits and
-the reminder are set again in a minute.
+build over an older one. The page says so when it happens. Choose **Remove GoalGuard from this phone**, then install:
+the limits and the reminder are set again in a minute.
 
 ### Removing
 
-In GoalGuard Control, at the bottom, choose **Remove GoalGuard**. It turns website blocking off, takes back GoalGuard's
-permission to lock the screen and uninstalls the app. Nothing of GoalGuard stays on the phone.
+In GoalGuard Control, at the bottom, choose **Remove GoalGuard from this phone**. It turns website blocking off, takes
+back GoalGuard's permission to lock the screen and uninstalls the app. Nothing of GoalGuard stays on the phone.
 
 The same by hand:
 
@@ -117,7 +121,8 @@ The same by hand:
 If the app was uninstalled while website blocking was still on, some websites stay blocked. Set Private DNS back to
 Automatic in the phone's Settings (search for "Private DNS").
 
-Under Full lock, leave with `laptop\goalguard.ps1 release` first. See [docs/PROTECTION.md](docs/PROTECTION.md).
+Under Full lock, leave it first: in the unzipped folder, in Windows PowerShell, run `& ".\GoalGuard limits.cmd" release`.
+See [docs/PROTECTION.md](docs/PROTECTION.md).
 
 ## If something does not work
 
@@ -129,7 +134,7 @@ Under Full lock, leave with `laptop\goalguard.ps1 release` first. See [docs/PROT
 | "Allow this laptop" stays open | Unlock the phone and tap **Allow** on the question it shows. If there is no question, unplug, switch USB debugging off and on, and plug in again. |
 | Linux says there is no permission for the phone | Your user may not use USB devices yet. Install your system's `android-udev-rules` package or add yourself to the `plugdev` group, then plug in again. |
 | "Turn blocking on" is refused | Some phones need one more switch in Developer options: **Disable permission monitoring** (Xiaomi and others call it "USB debugging (Security settings)"). Then try again. |
-| The update is refused | The new build has a different key. Choose **Remove GoalGuard**, then install. |
+| The update is refused | The new build has a different key. Choose **Remove GoalGuard from this phone**, then install. |
 | The screen locks, and Android wants the PIN or pattern, not the fingerprint | That is Android's rule after an app locks the screen. It asks once. |
 | Websites stopped loading on one Wi-Fi | That network does not work with Private DNS. GoalGuard notices within about 20 seconds and pauses blocking there. |
 | A banking app refuses to open | Some refuse while USB debugging is on. Switch it off when you are done; GoalGuard does not need it day to day. |
@@ -158,7 +163,7 @@ Under Full lock, leave with `laptop\goalguard.ps1 release` first. See [docs/PROT
 |---|---|---|---|
 | When your time is up | The reminder covers Instagram | The screen locks | Instagram cannot open at all |
 | Adult websites | Not blocked | Blocked in nearly every browser and app | A short built-in list, in Chrome and Brave |
-| Stopping GoalGuard on the phone | One tap | Force stop and Uninstall are greyed out | Not possible |
+| Stopping GoalGuard on the phone | One tap | Force stop and Uninstall are greyed out | Not from Android's Settings |
 | Set up from | The phone | The laptop, one click | The laptop, on a phone with no accounts |
 
 Instant lock is the one to use. Full lock makes GoalGuard the phone's Device Owner and has only been tested on a
@@ -168,11 +173,11 @@ how to leave it.
 ## Private by design
 
 - The app has no internet permission. Nothing leaves the phone except to your own laptop, over the cable.
-- Of Instagram it knows only when it is open. It never sees what you do inside it.
+- Of Instagram it uses only when it is open. It never reads what you do inside it.
 - GoalGuard keeps only today's times. The 7-day chart is read from Android's own record each time it is shown.
 - With website blocking on, the service that does the blocking (Cloudflare for Families unless you choose another)
   sees the names of the websites your phone looks up. That is how DNS blocking works, and it is the only outside party.
-- The laptop page is served to your own computer only, and stores nothing.
+- GoalGuard Control's page is served to your own computer only, and stores nothing.
 
 ## What it will not do
 
@@ -182,7 +187,9 @@ GoalGuard is a promise to yourself with friction added, not a cage.
 - Only the Instagram app is timed. Instagram in a browser, and other apps, are not.
 - A VPN or a browser's own secure DNS goes around website blocking.
 - Under Instant lock there are ways out on the phone itself, each a deliberate trip into Settings.
-  [docs/PROTECTION.md](docs/PROTECTION.md) lists them. Full lock closes them.
+  [docs/PROTECTION.md](docs/PROTECTION.md) lists them. Full lock closes some of them.
+- Anything that can use Android's debugging connection can change the limits: a computer the phone trusts, and, with
+  Wireless debugging on, an adb app on the phone itself. Switching USB debugging off shuts that door.
 - It never touches calls, emergency calls, updates or recovery.
 - It limits you, on your phone, at your request. It is not for watching anyone else.
 
@@ -206,7 +213,7 @@ GoalGuard must be running. Wait until `files/shots/done` exists, then copy the i
 |---|---|
 | [docs/PROTECTION.md](docs/PROTECTION.md) | The three lock strengths, what each cannot stop, and how to undo each |
 | [docs/LAPTOP_CONTROL.md](docs/LAPTOP_CONTROL.md) | GoalGuard Control, the terminal commands, and the commands underneath |
-| [docs/DESIGN.md](docs/DESIGN.md) | The design system shared by the app, the widgets and the laptop page |
+| [docs/DESIGN.md](docs/DESIGN.md) | The design system shared by the app, the widgets and GoalGuard Control |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts fit together |
 | [docs/RELEASING.md](docs/RELEASING.md) | Signing and publishing a version |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md) | Taking part, reporting problems, what changed |

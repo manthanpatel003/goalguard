@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GoalGuard: a limit on Instagram you cannot argue with</title>
-<meta name="description" content="A free Android app that holds Instagram to your own time limit and blocks adult websites. No account, no server. Limits change only from your laptop.">
+<meta name="description" content="A free Android app that holds Instagram to your own time limit and blocks adult websites. No account, no server. Limits are changed from your laptop, not on the phone.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F6FAF7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1513" media="(prefers-color-scheme: dark)">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GoalGuard">
 <meta property="og:title" content="GoalGuard: a limit on Instagram you cannot argue with">
-<meta property="og:description" content="Five minutes of Instagram, then your own words. A free Android app with no account and no server. Limits change only from your laptop.">
+<meta property="og:description" content="Five minutes of Instagram, then your own words. A free Android app with no account and no server. Limits are changed from your laptop, not on the phone.">
 <meta property="og:url" content="https://manthanpatel003.github.io/goalguard/">
 <meta property="og:image" content="https://manthanpatel003.github.io/goalguard/assets/social.png">
 <meta property="og:image:width" content="1200">
@@ -48,7 +48,7 @@
     <div class="wrap">
       <div>
         <h1>Five minutes of Instagram. Then your own words.</h1>
-        <p class="lead">GoalGuard holds Instagram to the limit you set, blocks adult websites, and stops you with a reminder you wrote yourself. Everything stays on your phone, and the limits can be changed only from your own laptop.</p>
+        <p class="lead">GoalGuard holds Instagram to the limit you set, blocks adult websites, and stops you with a reminder you wrote yourself. Nothing it records leaves your phone, and the limits are changed from your own laptop, not in the app.</p>
         <div class="actions">
           <a class="button" href="#get">Get GoalGuard</a>
           <a class="button text" href="https://github.com/manthanpatel003/goalguard" data-repo="">Read the source</a>
@@ -88,7 +88,7 @@
         <li>
           <span class="n" aria-hidden="true">2</span>
           <h3>It counts, quietly</h3>
-          <p>Only the time Instagram is open counts. GoalGuard looks a few times a minute while the screen is on, stops when the phone sleeps, and never keeps it awake. A filled bar always means time you still have.</p>
+          <p>Only the time Instagram is open counts. GoalGuard looks a few times a minute while the screen is on, and every few seconds while Instagram is open or locked. It rests when the phone sleeps and never keeps it awake. A filled bar always means time you still have.</p>
           <div class="show"><div class="bars" aria-hidden="true"><span><b></b></span><span><b></b></span><span><b style="width:55%"></b></span><span><b style="width:0"></b></span><span><b style="width:0"></b></span></div></div>
         </li>
         <li>
@@ -116,7 +116,7 @@
 
   <section class="band" id="laptop">
     <div class="wrap">
-      <h2>Changed only from your laptop</h2>
+      <h2>Changed from your laptop, not on the phone</h2>
       <p class="lead">The phone has no control for the limits. A cable and a laptop are far enough away to outlast a weak moment.</p>
       <figure class="shot">
         <picture>
@@ -165,7 +165,7 @@
         <li>
           <span class="level-bars" aria-hidden="true"><span class="on"></span><span class="on"></span><span class="on"></span></span>
           <h3><span class="hidden">Strength 3 of 3: </span>Full lock</h3>
-          <p>Android itself keeps Instagram shut and GoalGuard cannot be removed on the phone. Needs a phone with no accounts, so in practice one that was just factory reset.</p>
+          <p>Android itself keeps Instagram shut, and GoalGuard cannot be removed from the phone's Settings. Needs a phone with no accounts, so in practice one that was just factory reset.</p>
           <span class="tag">From the laptop. Tested on a virtual phone only</span>
         </li>
       </ol>
@@ -179,7 +179,7 @@
         <ul class="facts" role="list">
           <li>The app has no internet permission. Nothing leaves your phone except to your own laptop, over the cable.</li>
           <li>No account, no server, no analytics.</li>
-          <li>Of Instagram it knows only when it is open. It never sees what you do inside it.</li>
+          <li>Of Instagram it uses only when it is open. It never reads what you do inside it.</li>
           <li>GoalGuard keeps only today's times. The 7-day chart is read from Android's own record.</li>
           <li>With website blocking on, the service that does the blocking (Cloudflare for Families unless you choose another) sees the names of the websites your phone looks up. That is how this kind of blocking works, and it is the only outside party.</li>
         </ul>
@@ -192,10 +192,11 @@
           <li>Only the Instagram app is timed. Instagram in a browser is not.</li>
           <li>A VPN or a browser's own secure DNS goes around website blocking.</li>
           <li>Under Instant lock, changing the phone's date starts a new day. Full lock closes that.</li>
+          <li>Anything that can use Android's debugging connection can change the limits, including an adb app on the phone itself. Switching USB debugging off shuts that door.</li>
           <li>It never touches calls, emergency calls, updates or recovery.</li>
           <li>It limits you, on your phone, at your request. It is not for watching anyone else.</li>
         </ul>
-        <p class="aside"><a href="https://github.com/manthanpatel003/goalguard/blob/HEAD/docs/PROTECTION.md" data-repo="blob/HEAD/docs/PROTECTION.md">Every known way around, for each lock strength</a></p>
+        <p class="aside"><a href="https://github.com/manthanpatel003/goalguard/blob/HEAD/docs/PROTECTION.md" data-repo="blob/HEAD/docs/PROTECTION.md">The known ways around, for each lock strength</a></p>
       </div>
     </div>
   </section>
@@ -214,7 +215,7 @@
         </details>
         <details>
           <summary>Will my banking and payment apps keep working?</summary>
-          <p>With the recommended setup, yes. Payment apps object to Accessibility services, and Instant lock set up from the laptop uses none. Some banking apps also refuse to open while USB debugging is on, so switch it off when you are done; the limits keep working without it.</p>
+          <p>With the recommended setup they should. Payment apps object to Accessibility services, and Instant lock set up from the laptop uses none. That was checked with one payment app on one phone, not with every bank. Some banking apps also refuse to open while USB debugging is on, so switch it off when you are done; the limits keep working without it.</p>
         </details>
         <details>
           <summary>Do I need the laptop every day?</summary>
@@ -222,11 +223,11 @@
         </details>
         <details>
           <summary>What does it do to my battery?</summary>
-          <p>Very little. It holds no wake lock and does nothing while the phone sleeps. With the screen on it reads Android's own usage record a few times a minute, and it checks more closely only while Instagram is open.</p>
+          <p>Very little. It never keeps the phone awake, and while the phone sleeps it does nothing but start the new day at 3 AM. With the screen on it reads Android's own usage record a few times a minute, and every few seconds while Instagram is open, during a break and after the daily limit.</p>
         </details>
         <details>
           <summary>How do I remove it?</summary>
-          <p>Connect the phone and choose <strong>Remove GoalGuard</strong> at the bottom of GoalGuard Control. It turns website blocking off, takes back GoalGuard's permission to lock the screen and uninstalls the app. The same steps by hand are in the README.</p>
+          <p>Connect the phone and choose <strong>Remove GoalGuard from this phone</strong> at the bottom of GoalGuard Control. It turns website blocking off, takes back GoalGuard's permission to lock the screen and uninstalls the app. The same steps by hand are in the README.</p>
         </details>
         <details>
           <summary>Why can't I install it by tapping the file?</summary>
@@ -251,7 +252,7 @@
         <li><span>Start GoalGuard Control. On Windows, double-click <code>GoalGuard Control.cmd</code>. On a Mac or Linux, run <code>./goalguard-control.sh</code>.</span></li>
         <li><span>Follow the steps on its page. You will switch on USB debugging on the phone, and the page installs the app.</span></li>
         <li><span>Open GoalGuard on the phone and go through its three short setup screens. On the last one, do the first four steps and leave <strong>Website blocking</strong> and <strong>Can't be stopped</strong> to the laptop.</span></li>
-        <li><span>On the laptop page, under Websites, choose <strong>Turn blocking on</strong>. That is Instant lock.</span></li>
+        <li><span>In GoalGuard Control, under Websites, choose <strong>Turn blocking on</strong>. That is Instant lock, and the phone now says <strong>You're protected</strong>.</span></li>
       </ol>
       <aside class="need" aria-labelledby="need-title">
         <h3 id="need-title">You need</h3>

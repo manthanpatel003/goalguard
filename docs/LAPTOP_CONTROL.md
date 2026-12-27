@@ -1,7 +1,8 @@
 # Changing things from the laptop
 
-Limits, the reminder and website blocking are changed from a computer, through the USB cable. The phone app has no
-control for the limits on purpose: a cable and a laptop are far enough away to outlast a weak moment.
+The limits are changed from a computer, through the USB cable, and website blocking is switched on and off there. The
+reminder can be rewritten there or in the app. The phone app has no control for the limits on purpose: a cable and a
+laptop are far enough away to outlast a weak moment.
 
 ## GoalGuard Control
 
@@ -17,7 +18,7 @@ A page that runs on your own computer.
 - Any system: `python control/goalguard_control.py`
 
 It opens `http://127.0.0.1:4747` in your browser. If the phone is not connected yet, the page shows the next step.
-The phone shows the same steps under Settings, Laptop control.
+The phone shows its own side of the steps under Settings, Laptop control.
 
 | Step | What to do |
 |---|---|
@@ -40,8 +41,8 @@ that is too old for this page.
   network the phone is on does not work with it, the page says blocking is paused there.
 - **Protection:** the lock strength, each permission, and **Update the app on the phone** when the phone's app is
   older than this page.
-- **Remove GoalGuard:** turns blocking off, takes back the permission to lock the screen and uninstalls the app.
-  It asks first.
+- **Remove GoalGuard from this phone:** turns blocking off, takes back the permission to lock the screen and
+  uninstalls the app. It asks first.
 
 **Options**
 
@@ -61,22 +62,26 @@ nothing else: it downloads nothing, stores nothing and sends nothing over the in
 
 ## From a terminal
 
-`laptop\goalguard.ps1` (Windows PowerShell) does the same and a little more. Without arguments it shows a menu;
-`laptop\GoalGuard limits.cmd` opens that menu with a double-click.
+`goalguard.ps1` is a smaller tool for Windows PowerShell. It reads and sets the limits, turns Instant lock on, turns
+website blocking off, and sets up and leaves Full lock. The reminder, installing, updating, removing and the blocking
+test are on the page only.
 
-    laptop\goalguard.ps1 show
-    laptop\goalguard.ps1 set -Daily 60 -Session 5 -Break 10
-    laptop\goalguard.ps1 easy        # website blocking and screen lock on
-    laptop\goalguard.ps1 easyoff     # and off again
-    laptop\goalguard.ps1 setup       # Full lock (Device Owner), see PROTECTION.md
-    laptop\goalguard.ps1 release     # leave Full lock
+Start it through `GoalGuard limits.cmd`, in the same folder, which also works where Windows refuses to run scripts.
+A double-click on that file shows a menu for the limits.
+
+    & ".\GoalGuard limits.cmd" show
+    & ".\GoalGuard limits.cmd" set -Daily 60 -Session 5 -Break 10
+    & ".\GoalGuard limits.cmd" easy        # website blocking and screen lock on
+    & ".\GoalGuard limits.cmd" easyoff     # website blocking off; the screen lock stays
+    & ".\GoalGuard limits.cmd" setup       # Full lock (Device Owner), see PROTECTION.md
+    & ".\GoalGuard limits.cmd" release     # leave Full lock
 
 Full lock is only offered here, not on the page, because it needs a phone without accounts and deserves a slower hand.
 
 ## The commands underneath
 
-Each is one broadcast to `com.goalguard.app/.LaptopReceiver`. Only a caller with `android.permission.DUMP` can send
-it, which the adb shell is. The answer comes back as `data="..."`.
+Each is one broadcast to `com.goalguard.app/.LaptopReceiver`. Only a caller that holds `android.permission.DUMP` can
+send it. The adb shell does. The answer comes back as `data="..."`.
 
     adb shell am broadcast -f 32 -n com.goalguard.app/.LaptopReceiver -a com.goalguard.app.STATUS
 
@@ -87,7 +92,7 @@ it, which the adb shell is. The answer comes back as `data="..."`.
 | `MESSAGE` | `--es text64 <reminder as URL-safe base64 of UTF-8>`, 1 to 2000 characters | `message=<length>` |
 | `FILTER_ON` | `--es host <DNS host>`, optional | `filter=<host>` |
 | `FILTER_OFF` | | `filter=off` |
-| `RELEASE` | | What was undone |
+| `RELEASE` | | `Released` |
 
 A refused command answers `error: <reason>`. The phone checks every value itself: a day of 1 to 1440 minutes, a
 session of 1 minute up to the day, a break of 1 to 720 minutes, and a host that is a valid DNS name.

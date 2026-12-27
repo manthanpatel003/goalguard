@@ -7,9 +7,9 @@ Start with the weakest that works for you.
 |---|---|---|---|
 | When your time is up | The reminder covers Instagram | The screen locks | Instagram cannot open at all |
 | Adult websites | Not blocked | Blocked in nearly every browser and app | A short built-in list, in Chrome and Brave |
-| Stopping GoalGuard on the phone | One tap | Force stop and Uninstall are greyed out | Not possible |
+| Stopping GoalGuard on the phone | One tap | Force stop and Uninstall are greyed out | Not from Android's Settings |
 | Set up from | The phone | The laptop, one click | The laptop, on a phone with no accounts |
-| Undo | Uninstall | The laptop, one click | The laptop, one command |
+| Undo | Uninstall | The laptop: **Remove GoalGuard from this phone** | The laptop, one command |
 
 This page also says, for each strength, how it can be got around. That is on purpose. GoalGuard adds friction between
 an urge and Instagram; it does not pretend to be a cage, and you should know exactly what you are relying on.
@@ -27,15 +27,17 @@ In GoalGuard Control, under Websites, choose **Turn blocking on**. This does two
 
 1. Makes GoalGuard a device admin with a single power: locking the screen. Android then also greys out Force stop
    and Uninstall for it.
-2. Lets GoalGuard write one Android setting, Private DNS, and sets it to a blocking service (Cloudflare for Families
-   by default). If the setting is changed on the phone, GoalGuard puts it back.
+2. Gives GoalGuard Android's permission to change protected settings. GoalGuard uses it for one, Private DNS, which
+   it sets to a blocking service (Cloudflare for Families by default). If the setting is changed on the phone,
+   GoalGuard puts it back.
 
 Things to know:
 
 - After GoalGuard locks the screen, Android asks for your PIN or pattern once, not your fingerprint.
 - On a network that does not work with Private DNS, GoalGuard notices within about 20 seconds and pauses blocking so
-  the phone keeps its internet. It tries again every 10 minutes, and at once on any other network. The app and the
-  laptop page both say "paused" while this lasts.
+  the phone keeps its internet. It tries again every 10 minutes, and at once on any other network. The app and
+  GoalGuard Control both say "paused" while this lasts.
+- During a phone call the screen is not locked. The reminder still opens.
 - The blocking service sees the names of the websites the phone looks up.
 - Android requires a small permanent notification for the service that counts the time.
 
@@ -45,20 +47,26 @@ Each of these is a deliberate trip into Android's Settings, which is the frictio
 
 | On the phone | What happens |
 |---|---|
-| Switch off usage access for GoalGuard | Instagram time is no longer counted, so the limit stops. GoalGuard shows a notification saying so, and Home says it too. |
 | Switch GoalGuard off under Device admin apps | Force stop and Uninstall work again, and the screen no longer locks. |
 | Change the phone's date or time | A new day starts when the phone's clock says 3 AM. |
+| Clear GoalGuard's storage, once it is no longer a device admin | The limits go back to 60, 5 and 10, and setup starts again. |
+| Switch off usage access for GoalGuard | Instagram time is no longer counted, so the limit stops. GoalGuard shows a notification saying so, and Home says it too. |
 | Use a VPN, or a browser's own secure DNS | Website lookups go around Private DNS, so blocking does not apply. |
 | Open Instagram in a browser, or use another Instagram app | Only the app `com.instagram.android` is timed. |
 | Use a second copy of Instagram (another user, a work profile, a cloned app) | GoalGuard sees only the copy in the profile it is installed in. |
+| Switch on Wireless debugging and use an adb app on the phone, or use any computer the phone trusts | Every laptop command works from there: new limits, blocking off, leaving Full lock. |
 | Reset the phone | Everything is removed, GoalGuard included. |
 
-Full lock closes the first three. Nothing closes the last one, and nothing should.
+Full lock closes the first three. Usage access stays a switch in Settings under every strength, and so does the
+debugging connection, because it is also the way to rescue a phone; switching USB debugging off in Developer options
+shuts it until it is switched on again. Nothing closes a reset, and nothing should.
 
 ### Leaving Instant lock
 
-**Turn blocking off** in GoalGuard Control puts your own DNS setting back. **Remove GoalGuard**, at the bottom of the
-same page, does that, takes back the permission to lock the screen and uninstalls the app.
+**Turn blocking off** in GoalGuard Control puts your own DNS setting back and leaves the screen lock as it is.
+**Remove GoalGuard from this phone**, at the bottom of the same page, does that, takes back the permission to lock the
+screen and uninstalls the app. To give up only the screen lock and keep the app, use the second command below, or
+switch GoalGuard off under Device admin apps on the phone.
 
 By hand:
 
@@ -77,12 +85,15 @@ shows a blocked address, and keeps no log. Its list is short and built in: one a
 website so that a browser is not a way around the timer.
 
 Some banking and payment apps refuse to work while any Accessibility service is on. That is why the Private DNS way
-above is the default, and why GoalGuard never asks for Accessibility access by itself.
+above is the default, and why the app points to the laptop first and says this before it opens the Accessibility
+switch. Android lets an Accessibility service read the screens of the apps it is set up for; GoalGuard's code uses
+only which of the three apps is open and, in the two browsers, the address bar.
 
 ## Full lock (Device Owner)
 
 Here Android itself enforces the rules: Instagram is suspended during a break and after the daily limit, GoalGuard
-cannot be stopped, cleared or uninstalled, and the date cannot be changed to get a new day.
+cannot be stopped, cleared or uninstalled, and the date cannot be changed to get a new day. Counting the time still
+needs usage access, as in every strength.
 
 **Read this before you try it.**
 
@@ -94,14 +105,14 @@ cannot be stopped, cleared or uninstalled, and the date cannot be changed to get
 - Websites are refused by Chrome and Brave from the same short built-in list as the Accessibility variant. Other
   browsers are not covered. Turn Instant lock's blocking on as well if you want every browser.
 
-Set it up and release it from a terminal (Windows PowerShell):
+Set it up and release it from a terminal (Windows PowerShell), in the unzipped `GoalGuard-Control` folder:
 
-    laptop\goalguard.ps1 setup
-    laptop\goalguard.ps1 release
+    & ".\GoalGuard limits.cmd" setup
+    & ".\GoalGuard limits.cmd" release
 
 `setup` lists accounts that are in the way and changes nothing while there are any. Always leave with `release`: it
 undoes every rule and then gives the role up. GoalGuard Control refuses to remove the app while Full lock is on, and
-points here.
+names this command.
 
 ### If GoalGuard no longer answers
 
@@ -112,8 +123,8 @@ reinstalling Instagram clears that.
 
 ## What is never blocked
 
-Calls, emergency calls, system updates, safe mode, recovery mode, factory reset and USB debugging. A factory reset
-always removes GoalGuard. "Only from the laptop" means there is no easy way out on the phone, not an absolute
+Calls, emergency calls, system updates, safe mode, recovery mode, factory reset, and USB and wireless debugging. A
+factory reset always removes GoalGuard. "Only from the laptop" means there is no easy way out on the phone, not an absolute
 guarantee, and it is not a defence against another person.
 
 ## Test results

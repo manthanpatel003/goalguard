@@ -1,6 +1,6 @@
 # Releasing
 
-A release is one APK and one zip of the laptop program, built by `.github/workflows/release.yml` when a version tag is
+A release is one APK and one zip of GoalGuard Control, built by `.github/workflows/release.yml` when a version tag is
 pushed.
 
 ## Once: a signing key
@@ -40,7 +40,7 @@ If you lose the key, users must remove GoalGuard and install it again. Their lim
        git tag v0.5.1
        git push origin v0.5.1
 
-The workflow refuses a tag that does not match `versionName`, the laptop program's `VERSION` or a section of the
+The workflow refuses a tag that does not match `versionName`, GoalGuard Control's `VERSION` or a section of the
 changelog. It runs the tests again, and refuses an APK that asks for the `INTERNET` permission.
 
 ## What gets published
@@ -48,7 +48,7 @@ changelog. It runs the tests again, and refuses an APK that asks for the `INTERN
 | File | What |
 |---|---|
 | `GoalGuard-<version>.apk` | The app |
-| `GoalGuard-Control-<version>.zip` | A `GoalGuard-Control` folder: the laptop program, its two start files, the licence, and the APK inside `control` so the page can install it |
+| `GoalGuard-Control-<version>.zip` | A `GoalGuard-Control` folder: GoalGuard Control with its start files for Windows, Mac and Linux, the terminal script `goalguard.ps1` with `GoalGuard limits.cmd`, the licence, and the APK inside `control` so the page can install it |
 | `SHA256SUMS.txt` | Checksums of both |
 
 Google's platform-tools are not in the zip. Their licence does not allow passing them on, so the owner downloads them

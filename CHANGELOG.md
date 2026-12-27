@@ -9,14 +9,22 @@ A round of fixes after four independent reviews of 0.5.0, and a much smaller dow
 ### Fixed
 - The warning screen could still be showing after the break was over. It now closes itself.
 - Switching off usage access quietly ended the limit. GoalGuard now tells you with a notification, and Home says it.
-- The laptop page said "Not running" whenever the phone's screen was off.
+- GoalGuard Control said "Not running" whenever the phone's screen was off.
 - A second tap on Back could leave an empty screen.
 - A full day read at the stroke of 3 AM could lock the new day as well.
 - "Used" and "Left" for today now add up to the daily limit, on the phone and on the laptop.
-- The laptop page no longer overwrites what you are typing when it refreshes.
+- GoalGuard Control no longer overwrites what you are typing when it refreshes.
 - A reminder with emoji is counted the same way on the phone, on the page and in between.
 - If Android refuses to start GoalGuard in the background, it says "GoalGuard has stopped" instead of failing silently.
 - After leaving Full lock, the limit keeps running at the next strength down.
+- On a new install, the "GoalGuard is watching your limits" notification never appeared, because it was posted before
+  notifications were allowed. It now appears as soon as you allow them.
+- Removing GoalGuard could switch off a Private DNS setting you had chosen yourself. It now leaves the setting exactly
+  as GoalGuard found it.
+- GoalGuard Control said it had stopped while it was only waiting for the phone, for instance during an install that
+  needs a tap on the phone.
+- GoalGuard Control started in the background of a terminal could not reach the phone.
+- In GoalGuard Control the keyboard focus now follows the page when it changes from connecting to the live view.
 
 ### Added
 - **Remove GoalGuard** in GoalGuard Control: turns website blocking off, takes back the permission to lock the screen
@@ -38,9 +46,9 @@ A round of fixes after four independent reviews of 0.5.0, and a much smaller dow
 - Nothing GoalGuard stores is included in Android's cloud backup or in a transfer to a new phone.
 - The warning screen and Home fit at large text sizes and on short screens.
 - On wide screens the side rail keeps showing where you are, and stays clear of a camera cutout.
-- The laptop program's zip unpacks into one folder, with the licence inside.
+- GoalGuard Control's zip unpacks into one folder, with the licence inside.
 - Every build is checked to make sure the app still cannot use the internet.
-- The guides say plainly how each lock strength can be got around.
+- The guides say plainly how each lock strength can be got around, including through Android's wireless debugging.
 
 ### Updating from an earlier version
 Release builds are still signed with a one-time key, so Android will not install 0.5.1 over an older GoalGuard. Start

@@ -6,7 +6,7 @@ GoalGuard is two programs that talk through a USB cable and nothing else.
     +--------------------------------+           +--------------------------------+
     | GoalGuard app                  |   adb     | GoalGuard Control              |
     |  counts Instagram time         | <-------> |  goalguard_control.py          |
-    |  locks, reminds, filters       |   USB     |  http://127.0.0.1:4747         |
+    |  locks, reminds, blocks        |   USB     |  http://127.0.0.1:4747         |
     |  no internet permission        |           |  page in your browser          |
     +--------------------------------+           +--------------------------------+
 
@@ -42,7 +42,7 @@ All sources are in `app/src/main/kotlin`, package `com.goalguard.app`.
 | Strength | Runs in | When time is up | Websites |
 |---|---|---|---|
 | Reminder only | `MonitorService` (foreground, with a notification) | The reminder covers Instagram | Not blocked |
-| Instant lock | `MonitorService` plus device admin, or `GuardService` | The screen locks, the reminder waits behind the lock | Private DNS filter, or the address bar in Chrome and Brave |
+| Instant lock | `MonitorService` plus device admin, or `GuardService` | The screen locks, the reminder waits behind the lock | Private DNS blocking, or the address bar in Chrome and Brave |
 | Full lock | `OwnerService` (Device Owner) | Android suspends Instagram itself | The browsers' own managed blocklist |
 
 How to reach each one, and how to leave it, is in [PROTECTION.md](PROTECTION.md).
@@ -58,8 +58,8 @@ timer.
 
 ### Commands from the computer
 
-`LaptopReceiver` is a broadcast receiver that only a caller holding `android.permission.DUMP` can reach, which the adb
-shell is and installed apps are not. It answers in the broadcast's result. The commands are listed in
+`LaptopReceiver` is a broadcast receiver that only a caller holding `android.permission.DUMP` can reach. The adb
+shell holds it; an app holds it only if a computer gave it over adb. It answers in the broadcast's result. The commands are listed in
 [LAPTOP_CONTROL.md](LAPTOP_CONTROL.md). Limits can only be changed this way: the app has no control for them, which is
 the point.
 
