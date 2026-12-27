@@ -4,42 +4,47 @@ All notable changes, newest first. What a version means for someone using it com
 
 ## 0.5.1
 
-A round of fixes after four independent reviews of 0.5.0, and a much smaller download.
+Fixes from five independent reviews of 0.5.0, each one checked on a virtual phone, and a much smaller download.
 
 ### Fixed
+
+**The limit and the reminder**
 - The warning screen could still be showing after the break was over. It now closes itself.
 - Switching off usage access quietly ended the limit. GoalGuard now tells you with a notification, and Home says it.
-- GoalGuard Control said "Not running" whenever the phone's screen was off.
-- A second tap on Back could leave an empty screen.
-- A full day read at the stroke of 3 AM could lock the new day as well.
-- "Used" and "Left" for today now add up to the daily limit, on the phone and on the laptop.
-- GoalGuard Control no longer overwrites what you are typing when it refreshes.
-- A reminder with emoji is counted the same way on the phone, on the page and in between.
-- If Android refuses to start GoalGuard in the background, it says "GoalGuard has stopped" instead of failing silently.
-- After leaving Full lock, the limit keeps running at the next strength down.
-- On a new install, the "GoalGuard is watching your limits" notification never appeared, because it was posted before
-  notifications were allowed. It now appears as soon as you allow them.
-- Removing GoalGuard could switch off a Private DNS setting you had chosen yourself. It now leaves the setting exactly
-  as GoalGuard found it.
-- GoalGuard Control said it had stopped while it was only waiting for the phone, for instance during an install that
-  needs a tap on the phone.
-- GoalGuard Control started in the background of a terminal could not reach the phone.
-- In GoalGuard Control the keyboard focus now follows the page when it changes from connecting to the live view.
 - Instagram left open across 3 AM started a new session at 3 AM. It is now one session, so the break comes when it
   should.
-- When website blocking had stepped aside on a network, for a sign-in page or a weak signal, it stayed off for up to
-  ten minutes after the internet was back. It now returns within seconds.
-- On a network that refuses private DNS, the internet dropped for twenty seconds every ten minutes. Tries are now
-  shorter, and rarer each time: after ten minutes, twenty, forty, then once an hour.
+- A full day read at the stroke of 3 AM could lock the new day as well.
+- "Used" and "Left" for today now add up to the daily limit, on the phone and on the laptop.
+- On a new install, the "GoalGuard is watching your limits" notification never appeared, because it was posted before
+  notifications were allowed. It now appears as soon as you allow them.
+- If Android refuses to start GoalGuard in the background, it says "GoalGuard has stopped" instead of failing
+  silently. A phone that was set up from the terminal is told as well.
 - Turning website blocking on from the laptop while Accessibility access did the work, or leaving Full lock, could
   leave nothing counting on a phone that may close GoalGuard in the background. The hand-over now happens before the
-  old way is given up.
-- A phone that was set up from the terminal was not told when GoalGuard had stopped.
-- With Accessibility blocking, an address with a second "://" in it could get a blocked page past the check, or get
-  a harmless page closed.
+  old way is given up, and the limit keeps running at the next strength down.
 - The widgets show the new day at 3 AM even when GoalGuard was closed.
 - Where the reminder may not open over Instagram, its notification goes away when the break is over.
+- A second tap on Back could leave an empty screen.
 - "Your phone is on silent" under the voice button stayed after one try.
+
+**Website blocking**
+- When blocking had stepped aside on a network, for a sign-in page or a weak signal, it stayed off for up to ten
+  minutes after the internet was back. It now returns within seconds.
+- On a network that refuses private DNS, the internet dropped for twenty seconds every ten minutes. Tries are now
+  shorter, and rarer each time: after ten minutes, twenty, forty, then once an hour.
+- Removing GoalGuard could switch off a Private DNS setting you had chosen yourself. It now leaves the setting exactly
+  as GoalGuard found it.
+- With Accessibility blocking, an address with a second "://" in it could get a blocked page past the check, or get
+  a harmless page closed.
+
+**GoalGuard Control**
+- It said "Not running" whenever the phone's screen was off.
+- It said it had stopped while it was only waiting for the phone, for instance during an install that needs a tap on
+  the phone.
+- It no longer overwrites what you are typing when it refreshes.
+- Started in the background of a terminal, it could not reach the phone.
+- The keyboard focus follows the page when it changes from connecting to the live view.
+- A reminder with emoji is counted the same way on the phone, on the page and in between.
 
 ### Added
 - **Remove GoalGuard** in GoalGuard Control: turns website blocking off, takes back the permission to lock the screen

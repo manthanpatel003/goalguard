@@ -173,7 +173,7 @@ how to leave it.
 ## Private by design
 
 - The app has no internet permission. Nothing leaves the phone except to your own laptop, over the cable.
-- Of Instagram it uses only when it is open. It never reads what you do inside it.
+- About Instagram it knows one thing: when the app is open. It never reads what you do inside it.
 - GoalGuard keeps only today's times. The 7-day chart is read from Android's own record each time it is shown.
 - With website blocking on, the service that does the blocking (Cloudflare for Families unless you choose another)
   sees the names of the websites your phone looks up. That is how DNS blocking works, and it is the only outside party.
