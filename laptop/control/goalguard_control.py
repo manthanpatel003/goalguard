@@ -158,15 +158,15 @@ def read_filter_test(blocked_ping: str, control_ping: str) -> dict:
         return match.group(1) if match else None
 
     if address(control_ping) is None:
-        return {"result": "unknown", "text": "The phone has no internet right now, so the filter can't be checked."}
+        return {"result": "unknown", "text": "The phone has no internet right now, so website blocking can't be checked."}
     blocked = address(blocked_ping)
     # The filter answers "nowhere" (0.0.0.0) for a blocked name. Android's ping shows that as this phone itself.
     # Other filter services say the name does not exist.
     if blocked in ("0.0.0.0", "::", "127.0.0.1", "::1") or (blocked is None and re.search(r"unknown host|bad address|not known", blocked_ping, re.I)):
-        return {"result": "blocked", "text": "Working. The phone refused the filter's test page for adult websites."}
+        return {"result": "blocked", "text": "Working. The phone refused the test page for adult websites."}
     if blocked is None:
         return {"result": "unknown", "text": "The phone did not finish the test. Try it again."}
-    return {"result": "open", "text": "Not blocking. The phone could reach the filter's test page for adult websites."}
+    return {"result": "open", "text": "Not blocking. The phone could reach the test page for adult websites."}
 
 
 def version_tuple(text) -> tuple:
@@ -189,7 +189,8 @@ class Adb:
     def both(self, *args: str, serial: str | None = None, timeout: float = 20) -> tuple[str, str]:
         """What adb printed as its answer, and what it printed as complaints."""
         command = [self.path] + (["-s", serial] if serial else []) + list(args)
-        options = {}
+        # adb never gets the keyboard. Started in the background of a terminal, it would otherwise be stopped for reading it.
+        options = {"stdin": subprocess.DEVNULL}
         if os.name == "nt":
             options["creationflags"] = 0x08000000  # No console window flashing up.
         try:
@@ -395,25 +396,30 @@ class Phone:
                 phone = {}
             # The full lock is set up and undone with its own command, which also puts back everything it changed.
             if phone.get("mode") == "owner" or PACKAGE in self.adb.call("shell", "dpm", "list-owners", serial=serial):
-                raise Problem("GoalGuard manages this phone (full lock). Undo that first, in a terminal: goalguard.ps1 release")
+                raise Problem('GoalGuard manages this phone (full lock). Undo that first, in Windows PowerShell: & ".\\GoalGuard limits.cmd" release')
             # GoalGuard puts the Private DNS setting back the way it found it. For that it needs the same permission as for
             # turning blocking on, so it is given once more in case it was taken away.
             self.adb.call("shell", "pm", "grant", PACKAGE, SECURE_SETTINGS, serial=serial)
             try:
-                self.send(serial, "FILTER_OFF")
+                undone = self.send(serial, "FILTER_OFF") == "filter=off"
             except Problem:
-                pass  # A GoalGuard that cannot answer is still removed. The check after the uninstall covers the setting.
+                undone = False  # A GoalGuard that cannot answer is still removed. The check after the uninstall covers the setting.
             # Works because GoalGuard is marked test-only. Without this step Android refuses the uninstall.
             self.adb.call("shell", "dpm", "remove-active-admin", "--user", "0", ADMIN, serial=serial)
             out = self.adb.call("uninstall", PACKAGE, serial=serial, timeout=60)
             if "Success" not in out:
                 raise Problem("Android would not uninstall GoalGuard. It said: " + last_line(out))
             self.week = None
-            # If GoalGuard could not answer, the filter must not stay behind without it.
-            mode = self.adb.out("shell", "settings", "get", "global", "private_dns_mode", serial=serial).strip()
-            host = self.adb.out("shell", "settings", "get", "global", "private_dns_specifier", serial=serial).strip()
-            if mode == "hostname" and host == DEFAULT_FILTER:
-                self.adb.call("shell", "settings", "put", "global", "private_dns_mode", "opportunistic", serial=serial)
+            if undone:
+                return "removed"  # GoalGuard put the phone's own Private DNS setting back itself. It is not touched again.
+            # GoalGuard could not answer, so blocking must not stay behind without it. A setting the owner chose is theirs.
+            try:
+                mode = self.adb.out("shell", "settings", "get", "global", "private_dns_mode", serial=serial).strip()
+                host = self.adb.out("shell", "settings", "get", "global", "private_dns_specifier", serial=serial).strip()
+                if mode == "hostname" and host == DEFAULT_FILTER:
+                    self.adb.call("shell", "settings", "put", "global", "private_dns_mode", "opportunistic", serial=serial)
+            except Problem:
+                return "removed, dns unknown"  # The app is gone all the same. The page says what to look at on the phone.
         return "removed"
 
 
@@ -502,6 +508,20 @@ def number(body: dict, key: str) -> int:
     return value
 
 
+def path_of(target: str) -> str:
+    """The path of a request, or one that matches nothing when the request line cannot be read as an address."""
+    try:
+        return urlsplit(target).path
+    except ValueError:
+        return ""
+
+
+def own_names(port: int) -> set:
+    """What a browser on this computer sends as Host for this page. It leaves the port out when it is 80."""
+    names = {"127.0.0.1:%d" % port, "localhost:%d" % port}
+    return names | {"127.0.0.1", "localhost"} if port == 80 else names
+
+
 def make_handler(phone, token: str, hosts: set):
     secret = token.encode("ascii")
 
@@ -542,7 +562,7 @@ def make_handler(phone, token: str, hosts: set):
             return True
 
         def do_GET(self):
-            path = urlsplit(self.path).path
+            path = path_of(self.path)
             if not self.allowed(api=path.startswith("/api/")):
                 return
             if path == "/api/state":
@@ -560,7 +580,7 @@ def make_handler(phone, token: str, hosts: set):
                 self.answer({"error": "Not found"}, 404)
 
         def do_POST(self):
-            path = urlsplit(self.path).path
+            path = path_of(self.path)
             try:
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
@@ -634,7 +654,7 @@ def serve(phone, port: int = DEFAULT_PORT, tries: int = 10) -> tuple[Server, str
             last = error
             continue
         real = server.server_address[1]
-        hosts.update({"127.0.0.1:%d" % real, "localhost:%d" % real})
+        hosts.update(own_names(real))
         return server, token
     raise SystemExit("No free port from %d to %d: %s" % (port, min(port + tries, 65536) - 1, last))
 

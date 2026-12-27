@@ -32,12 +32,15 @@
     }
     // A question that is never answered must not hold up the ones after it.
     const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(), patience);
+    let waitedOut = false;
+    const timer = setTimeout(() => { waitedOut = true; stop.abort(); }, patience);
     options.signal = stop.signal;
     let response;
     try {
       response = await fetch(path, options);
     } catch (error) {
+      // Giving up on a slow answer is not the same as a program that is gone: an install can wait minutes for a tap.
+      if (waitedOut) throw Object.assign(new Error('No answer yet. Look at the phone: it may be waiting for you.'), { slow: true });
       throw Object.assign(new Error('GoalGuard Control is not answering'), { stopped: true });
     } finally {
       clearTimeout(timer);
@@ -59,6 +62,8 @@
       receivedAt = Date.now();
       lost = '';
     } catch (error) {
+      // A slow answer keeps the last picture. The next question follows by itself.
+      if (error.slow) return;
       lost = error.stopped ? 'stopped' : error.status === 403 ? 'restarted' : 'broken';
       lostWhy = error.message;
     }
@@ -170,8 +175,11 @@
   function steps() {
     const stage = state.stage;
     // Built again only when something changed. A list that is rebuilt every three seconds throws the keyboard out of it.
-    const drawing = JSON.stringify([stage, state.devices, state.apk, state.problem, state.wanted, failed.connect, sending]);
-    if (drawing === drawnSteps) return;
+    const drawing = JSON.stringify([stage, state.devices, state.apk, state.problem, state.wanted, failed.connect]);
+    if (drawing === drawnSteps) {
+      for (const node of $('steps').querySelectorAll('button')) node.disabled = sending;
+      return;
+    }
     drawnSteps = drawing;
     const order = { no_adb: 0, adb_failed: 0, no_phone: 1, unauthorized: 2, no_permission: 2, offline: 2, choose: 2, not_installed: 3, no_answer: 3, old_app: 3, ready: 4 };
     const now = order[stage] ?? 0;
@@ -188,6 +196,11 @@
       return node;
     };
     const choices = (...nodes) => { const row = el('div', 'choices'); row.append(...nodes); return row; };
+    // With a second phone plugged in that has not allowed this laptop, say which one the step is about.
+    const chosen = state.devices.find((d) => d.serial === state.serial);
+    const which = () => state.devices.length > 1 && chosen
+      ? [text('This is about ' + (chosen.model ? chosen.model + ' (' + chosen.serial + ')' : chosen.serial) + '. Another phone is plugged in too, but has not allowed this laptop.')]
+      : [];
     const list = [
       {
         title: 'Phone tools on this laptop',
@@ -220,16 +233,16 @@
         body: () => {
           if (stage === 'old_app') {
             return state.apk
-              ? [text(state.problem), text('If Android refuses the update, remove GoalGuard and install it again. The limits and the reminder are then set again.'),
+              ? [...which(), text(state.problem), text('If Android refuses the update, remove GoalGuard and install it again. The limits and the reminder are then set again.'),
                 choices(install('Install the newest version', 'GoalGuard is up to date on the phone'), removal())]
-              : [text(state.problem), choices(removal())];
+              : [...which(), text(state.problem), choices(removal())];
           }
           if (stage === 'no_answer') {
-            return [text(state.problem || 'GoalGuard is installed but did not answer. Unlock the phone and open GoalGuard once.'),
+            return [...which(), text(state.problem || 'GoalGuard is installed but did not answer. Unlock the phone and open GoalGuard once.'),
               text('If it stays silent, it can be taken off the phone and installed again.'), choices(removal())];
           }
-          if (!state.apk) return [text("GoalGuard isn't on this phone yet. Get the APK from the project's Releases page, save it next to GoalGuard Control with the name GoalGuard.apk, and this step will offer to install it.")];
-          return [text("GoalGuard isn't on this phone yet. The APK next to GoalGuard Control can be installed now."), install('Install GoalGuard', 'GoalGuard is installed. Open it on the phone.')];
+          if (!state.apk) return [...which(), text("GoalGuard isn't on this phone yet. Get the APK from the project's Releases page, save it next to GoalGuard Control with the name GoalGuard.apk, and this step will offer to install it.")];
+          return [...which(), text("GoalGuard isn't on this phone yet. The APK next to GoalGuard Control can be installed now."), install('Install GoalGuard', 'GoalGuard is installed. Open it on the phone.')];
         },
       },
     ];
@@ -455,6 +468,7 @@
   // Websites
 
   let filterOn = false;
+  let testing = false;
   function showFilter(phone) {
     const modes = {
       filter: ['Adult websites are blocked', 'good', "Android's own Private DNS setting refuses them in nearly every browser and app, using Cloudflare for Families. GoalGuard puts the setting back if it is switched off on the phone.", 'Turn blocking off', true],
@@ -487,6 +501,8 @@
     act(() => api('/api/filter', { on: turnOn }), turnOn ? 'Website blocking is on' : 'Website blocking is off', (text) => filterSaid(text, true));
   });
   $('filter-test').addEventListener('click', async () => {
+    if (testing) return;
+    testing = true;
     filterSaid('Testing on the phone');
     try {
       const result = (await api('/api/filter/test', {})).result;
@@ -494,6 +510,7 @@
     } catch (error) {
       filterSaid(error.message, true);
     }
+    testing = false;
   });
 
   // One question with two answers. The safe answer has the focus, and Escape gives it.
@@ -552,8 +569,11 @@
     ];
     if (phone.error) rows.push(['Problem', phone.error, true]);
     rows.push(['GoalGuard on the phone', 'Version ' + phone.app + (update ? '. This page is ' + state.version + ', which is newer.' : ''), false]);
-    const drawing = JSON.stringify([rows, update && state.apk, sending, failed.connect]);
-    if (drawing === showProtection.drawn) return;
+    const drawing = JSON.stringify([rows, update && state.apk, failed.connect]);
+    if (drawing === showProtection.drawn) {
+      for (const node of $('update').querySelectorAll('button')) node.disabled = sending;
+      return;
+    }
     showProtection.drawn = drawing;
     $('protection-rows').replaceChildren(...rows.map(([name, value, attention]) => {
       const row = el('div');
@@ -582,7 +602,12 @@
       'Keep GoalGuard', 'Remove it', true);
     if (!yes) return;
     // While the phone is still being connected, a problem is shown in that step; otherwise beside the button.
-    act(() => api('/api/remove', {}, 120000), 'GoalGuard is off the phone', ready() ? 'remove' : 'connect');
+    act(async () => {
+      const answer = await api('/api/remove', {}, 120000);
+      // The app is gone, but the phone stopped answering before its Private DNS setting could be looked at. The steps
+      // of connecting come next, so that is where this is said, and it stays until the next thing is done.
+      if (answer.result !== 'removed') failed.connect = 'GoalGuard is off the phone, but the phone stopped answering before its Private DNS setting could be checked. If websites stay blocked, open the phone\'s Settings, search for "Private DNS" and set it to Automatic.';
+    }, 'GoalGuard is off the phone', ready() ? 'remove' : 'connect');
   }
   $('remove').addEventListener('click', askRemove);
 
@@ -609,10 +634,22 @@
     render();
   }
 
+  let showing = '';
   function render() {
     const pill = $('pill');
     if (state === null && !lost) return;
     const isReady = ready();
+    // When the page changes from connecting to the live picture or back, the button that had the focus is gone with the
+    // old part. The focus then goes to the heading of the new part, so the keyboard and a screen reader follow.
+    const part = lost ? 'stopped' : isReady ? 'mirror' : 'connect';
+    const moved = showing !== '' && showing !== part;
+    showing = part;
+    if (moved && part !== 'stopped') {
+      queueMicrotask(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body || active.matches(':disabled') || active.closest('[hidden]')) $(part + '-title').focus();
+      });
+    }
     const notices = {
       stopped: 'GoalGuard Control has stopped on this computer. Start it again, then reload this page.',
       restarted: 'GoalGuard Control was started again since this page was opened. Reload the page to carry on.',
@@ -655,7 +692,7 @@
     $('remove').disabled = sending;
     $('remove').hidden = phone.mode === 'owner';
     setText($('remove-note'), phone.mode === 'owner'
-      ? 'GoalGuard manages this phone (full lock). That is undone in a terminal with goalguard.ps1 release, and GoalGuard can be removed after it.'
+      ? 'GoalGuard manages this phone (full lock). That is undone in Windows PowerShell with & ".\\GoalGuard limits.cmd" release, and GoalGuard can be removed after it.'
       : 'Turns website blocking off, takes back GoalGuard\'s permission to lock the screen, and uninstalls the app. Nothing of GoalGuard stays on the phone.');
     setText($('remove-problem'), failed.remove);
   }
@@ -664,8 +701,14 @@
 
   // Asks every three seconds while the page is in view, and moves the clock every second in between.
   async function keepAsking() {
-    if (!document.hidden) await refresh();
-    setTimeout(keepAsking, 3000);
+    // Whatever goes wrong while drawing one answer, the next question is still asked.
+    try {
+      if (!document.hidden) await refresh();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setTimeout(keepAsking, 3000);
+    }
   }
   setInterval(() => { if (!document.hidden && ready()) mirror(); }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

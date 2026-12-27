@@ -325,6 +325,16 @@ class Commands(unittest.TestCase):
         with self.assertRaisesRegex(gc.Problem, "too long"):
             device.set_limits(60, 5, 30)
 
+    def test_adb_never_gets_the_keyboard(self):
+        # Started in the background of a terminal, an adb that reads the keyboard is stopped, and every command times out.
+        seen = {}
+
+        def run(command, **options):
+            seen.update(options)
+            return SimpleNamespace(stdout="", stderr="")
+        gc.Adb("adb", run=run).call("devices")
+        self.assertIs(seen["stdin"], subprocess.DEVNULL)
+
     def test_filter_test(self):
         self.assertEqual(phone()[0].test_filter()["result"], "blocked")
         self.assertEqual(phone(ping=subprocess.TimeoutExpired("adb", 20))[0].test_filter()["result"], "unknown", "too slow is not a refusal")
@@ -362,6 +372,18 @@ class Removing(unittest.TestCase):
         device, fake = phone(status=None, private_dns_mode="hostname", private_dns_specifier="dns.example.net")
         device.remove()
         self.assertEqual(fake.sent("settings put"), [])
+
+    def test_remove_leaves_a_dns_setting_the_owner_made_themselves(self):
+        # GoalGuard answered, so it put back what it had found. If that was the owner's own Cloudflare for Families, it stays.
+        device, fake = phone(private_dns_mode="hostname", private_dns_specifier="family.cloudflare-dns.com")
+        self.assertEqual(device.remove(), "removed")
+        self.assertEqual(fake.sent("settings"), [], "the setting is neither read nor written")
+
+    def test_remove_is_done_even_if_the_phone_goes_quiet_right_after(self):
+        device, fake = phone(status=None, private_dns_mode=subprocess.TimeoutExpired("adb", 20))
+        self.assertEqual(device.remove(), "removed, dns unknown")
+        self.assertFalse(fake.installed)
+        self.assertIn("'removed'", (gc.WEB / "app.js").read_text(encoding="utf-8"), "the page tells the two answers apart")
 
     def test_an_app_too_old_for_this_page_can_still_be_removed(self):
         # The way out when Android refuses to put a new version over an old one that was signed with another key.
@@ -492,6 +514,22 @@ class Page(unittest.TestCase):
         self.assertEqual(self.ask("/api/limits", {"daily": 30, "session": 5, "break": 10}, token=False)[0], 403)
         self.assertEqual(self.ask("/api/limits", {"daily": 30, "session": 5, "break": 10}, kind="text/plain")[0], 400)
         self.assertEqual(self.demo.limits["daily"], 60, "nothing changed")
+
+    def test_the_page_is_not_given_to_another_address(self):
+        # The page carries the secret. A website that points its own name at this computer must not be handed it.
+        status, body, _ = self.ask("/", token=False, host="evil.example:%d" % self.port)
+        self.assertEqual(status, 403)
+        self.assertNotIn(self.token.encode(), body)
+        self.assertIn(self.token.encode(), self.ask("/", token=False)[1])
+
+    def test_an_address_that_cannot_be_read_is_not_a_fault(self):
+        self.assertEqual(self.raw("GET", "//[", {"Host": "127.0.0.1:%d" % self.port})[0], 404)
+        self.assertEqual(gc.path_of("//["), "")
+        self.assertEqual(gc.path_of("/api/state?x=1"), "/api/state")
+
+    def test_port_80_is_known_without_its_number(self):
+        self.assertEqual(gc.own_names(4747), {"127.0.0.1:4747", "localhost:4747"})
+        self.assertEqual(gc.own_names(80), {"127.0.0.1:80", "localhost:80", "127.0.0.1", "localhost"})
 
     def test_every_order_is_refused_without_the_secret(self):
         before = (dict(self.demo.limits), self.demo.message, self.demo.filter, self.demo.stage)

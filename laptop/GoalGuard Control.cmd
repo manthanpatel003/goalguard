@@ -3,10 +3,10 @@ rem Opens GoalGuard Control, the page for changing your limits. It runs only on 
 setlocal
 pushd "%~dp0control" || goto nofolder
 
-rem Python's own launcher first, then a python on the PATH that is new enough. The second check also passes over the
-rem shortcut to the Microsoft Store that Windows calls python.
+rem Python's own launcher first, then a python on the PATH. Each must really run and be new enough: a launcher can be
+rem left behind without any Python, and Windows calls its shortcut to the Microsoft Store python too.
 set "PY="
-where py >nul 2>nul
+py -3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" >nul 2>nul
 if not errorlevel 1 set "PY=py -3"
 if defined PY goto run
 python -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" >nul 2>nul
