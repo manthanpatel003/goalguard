@@ -37,7 +37,7 @@ Things to know:
 - When a network gives the phone no internet for about 20 seconds, GoalGuard pauses blocking, because some networks
   do not work with Private DNS and blocking may be the cause. Blocking returns a few seconds after the internet is
   back, but not within about a minute of its going: when Android could not reach the blocking service, it does not
-  look again for a minute, on any network, and an earlier try would only cost the internet a second time. A network is
+  look again for a minute, however good the network is, and an earlier try would only cost the internet a second time. A network is
   taken to refuse blocking when the internet goes within seconds of blocking returning and is back right after it is
   paused again. There blocking stays paused and is tried again after 10 minutes, then 20, then 40, then once an hour.
   All this is remembered for Wi-Fi and for mobile data separately, and only while the phone stays connected: every new
@@ -45,7 +45,8 @@ Things to know:
 - With the screen off GoalGuard does not wait. Blocking is paused the moment a network loses its internet, or after
   four seconds on a new connection that has not had any yet, and is tried again when the screen is on. So a sleeping
   phone is not left without internet, and its messages still arrive. Nothing that happens while the phone sleeps counts
-  against a network.
+  against a network. Those four seconds are counted while the phone is awake, as it is for some seconds after it
+  connects. A phone that falls into deep sleep sooner finishes them when it next wakes.
 - If a Wi-Fi does not work with blocking and mobile data does, Android uses mobile data when blocking is tried, and
   blocking stays on. When mobile data then drops out, the phone goes back to that Wi-Fi, and blocking can stay paused
   there until the Wi-Fi's next try, even if mobile data is back sooner.
@@ -152,7 +153,8 @@ On a virtual phone running plain Android 16 with a stand-in Instagram.
 | GoalGuard's process killed | Back within seconds | Back within 2 s |
 | Blocking switched off by hand | Put back at once | |
 | Network that does not work with Private DNS | Paused after 25 s. Tried once more 70 s after the start, which cost the internet for 15 s, then left alone | |
-| Wi-Fi and mobile data that both do not work with it | Paused after 25 s. Tried once more at 70 s, paused again 5 s later, then left alone | |
+| Wi-Fi and mobile data that both do not work with it | Paused after 25 s. Tried once more at 70 s, paused again 5 s later, then left alone. The next try, ten minutes later, cost the internet for 16 s | |
+| A new Wi-Fi connection where mobile data does not work with it, and that Wi-Fi does not either | Paused after 30 s. Tried once more at 75 s, paused again 12 s later, then left alone | |
 | Wi-Fi that does not work with it, mobile data that does | Android moved to mobile data after 5 s, and blocking stayed on | |
 | The blocking service out of reach for one second while Android checked it, on a network with nothing wrong | Paused after 25 s, blocking back 70 s after the failure, and it stayed | |
 | The same with the screen off | Paused in the same second. Blocking back 70 s after the failure, with the screen on by then, and it stayed | |
