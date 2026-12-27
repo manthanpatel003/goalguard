@@ -33,7 +33,13 @@ jobs:
         run: |
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
           for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
-            if "$aapt2" dump permissions "$apk" | grep -q 'android.permission.INTERNET'; then
+            # Read first, then search: a check that could not read the APK must fail, not pass.
+            perms=$("$aapt2" dump permissions "$apk")
+            if ! grep -q '^package: com.goalguard.app' <<<"$perms"; then
+              echo "::error::The permissions of $apk could not be read."
+              exit 1
+            fi
+            if grep -q 'android.permission.INTERNET' <<<"$perms"; then
               echo "::error::$apk asks for the INTERNET permission. GoalGuard promises not to."
               exit 1
             fi
