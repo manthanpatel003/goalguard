@@ -11,7 +11,7 @@ Time is drawn as bars, and **a filled bar always means "still left"**. They empt
 | Five | The minutes of one session | Home, the brand mark, the app icon, the laptop page |
 | One block per session | Today's allowance | Home, Limits, the today widget, the laptop page |
 | Seven | The last 7 days, with the limit as a dashed line | Limits, the weekly widget, the laptop page |
-| Three | How strong the lock is | Permissions and monitoring, the laptop page |
+| Three | How strong the lock is | Protection, the laptop page |
 
 Nothing else decorates the app. The largest thing on any screen is the answer to "how much time do I have".
 
@@ -41,8 +41,9 @@ and is meant to be hard to look at.
 
 ### The same colours on the web
 
-`laptop/control/web/tokens.css` lists every colour as `light-dark(light, dark)`. `TokensTest` fails the build if a
-value differs from `Theme.kt`, and `docs/assets/tokens.css` must be an exact copy.
+`laptop/control/web/tokens.css` lists every colour as `light-dark(light, dark)`, with the same values once more for
+browsers that do not know `light-dark`. `TokensTest` fails the build if a value differs from `Theme.kt`, and
+`docs/assets/tokens.css` must be an exact copy, which the build checks too.
 
 ## Type
 
@@ -91,7 +92,8 @@ custom drawings carry descriptions, and nothing depends on a gesture.
 
 ## Kept on purpose
 
-- **No switch in the app for the limits or the website filter.** Changing them takes a cable and a laptop. That
-  distance is the feature.
+- **No switch in the app for the limits.** Changing them takes a cable and a laptop. That distance is the feature.
+- **A destructive button looks like one.** Remove GoalGuard is the only red button, and it asks first, with the safe
+  answer already in focus.
 - **The name of a blocked website is never shown on Home**, because other people see that screen.
 - **The warning screen is harsh.** Its owner asked it to be.

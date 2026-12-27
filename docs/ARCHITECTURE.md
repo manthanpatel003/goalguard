@@ -32,10 +32,10 @@ All sources are in `app/src/main/kotlin`, package `com.goalguard.app`.
 | `MonitorService.kt` | `Monitor` is the loop that counts and applies the limit. It runs inside whichever service the lock strength uses, and never holds the phone awake |
 | `Enforcer.kt` | Decides whether Instagram is locked now. Locks the screen as device admin, or suspends Instagram as Device Owner. Holds `release`, which undoes everything |
 | `Reminder.kt`, `InterventionActivity.kt` | The warning screen, or a notification when Android will not let it open |
-| `WebFilter.kt` | The website filter: sets Android's Private DNS, puts it back if changed, steps aside on networks that block it |
+| `WebFilter.kt` | Website blocking: sets Android's Private DNS, puts it back if changed, pauses on networks that do not work with it |
 | `GuardService.kt` | Optional Accessibility mode: sees Instagram or a blocked address open in Chrome or Brave, closes the tab, locks |
 | `OwnerService.kt` | Device Owner mode: Android keeps this service running without a notification |
-| `Store.kt` | SharedPreferences: limits, reminder, today's Instagram spans, locks, the last laptop change. No history of anything else |
+| `Store.kt` | SharedPreferences: limits, reminder, today's Instagram spans, locks, the last laptop change. No history of anything else, and written only when a value changes |
 
 ### Three lock strengths
 
@@ -51,7 +51,7 @@ How to reach each one, and how to leave it, is in [PROTECTION.md](PROTECTION.md)
 
 `ui/` is Jetpack Compose with Material 3. `MainViewModel` turns the store and the usage reader into one immutable
 `AppState`; screens only draw it. `AppRoot` holds four tabs (Home, Limits, Websites, Settings) and three detail pages
-(Reminder, Permissions and monitoring, Laptop control). The design rules are in [DESIGN.md](DESIGN.md).
+(Reminder, Protection, Laptop control). The design rules are in [DESIGN.md](DESIGN.md).
 
 `UsageWidget.kt` draws two home-screen widgets with RemoteViews. They are redrawn when the numbers change, never on a
 timer.
@@ -74,6 +74,8 @@ the point.
   only to requests carrying the secret made at start.
 - `DemoPhone` stands in for a phone (`--demo`), for trying the page and for pictures.
 
+It never opens a connection to anything but `adb` on this computer.
+
 `web/` is plain HTML, CSS and JavaScript with nothing loaded from outside. `tokens.css` carries the app's colours.
 
 ## Tests
@@ -81,6 +83,6 @@ the point.
 | Where | What |
 |---|---|
 | `app/src/test/kotlin` | Limits, sessions and breaks, the 3 AM day, domain matching, screen state, connection steps, the status answer, colour contrast, and that the web colours equal the app's |
-| `laptop/control/tests` | Parsing adb's answers, every connection step, each command, and the server's refusal of requests that are not its own page |
+| `laptop/control/tests` | Parsing adb's answers, every connection step, each command, removing and updating, that the versions in the project agree, and the server's refusal of requests that are not its own page |
 | `laptop/control/tests/phone_status.json` | The phone's answer, checked from both sides so they cannot drift apart |
 | `app/src/debug/kotlin/ScreenRenderer.kt` | Draws every screen with sample data for review, in debug builds only |

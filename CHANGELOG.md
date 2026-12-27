@@ -1,5 +1,52 @@
 # Changelog
 
+All notable changes, newest first. What a version means for someone using it comes before what changed inside.
+
+## 0.5.1
+
+A round of fixes after four independent reviews of 0.5.0, and a much smaller download.
+
+### Fixed
+- The warning screen could still be showing after the break was over. It now closes itself.
+- Switching off usage access quietly ended the limit. GoalGuard now tells you with a notification, and Home says it.
+- The laptop page said "Not running" whenever the phone's screen was off.
+- A second tap on Back could leave an empty screen.
+- A full day read at the stroke of 3 AM could lock the new day as well.
+- "Used" and "Left" for today now add up to the daily limit, on the phone and on the laptop.
+- The laptop page no longer overwrites what you are typing when it refreshes.
+- A reminder with emoji is counted the same way on the phone, on the page and in between.
+- If Android refuses to start GoalGuard in the background, it says "GoalGuard has stopped" instead of failing silently.
+- After leaving Full lock, the limit keeps running at the next strength down.
+
+### Added
+- **Remove GoalGuard** in GoalGuard Control: turns website blocking off, takes back the permission to lock the screen
+  and uninstalls the app, after asking.
+- **Update the app on the phone** from the page, with a plain explanation when Android refuses the update, and a way
+  to remove an older GoalGuard that cannot be updated.
+- A start file for Mac and Linux, `goalguard-control.sh`, and `--version`.
+- The page explains more of what can go wrong while connecting: phone tools that do not run, a Linux computer that
+  may not use the phone yet, an app on the phone that is too old.
+- "Paused on this network" on the phone and the laptop when a network does not work with website blocking.
+- The reminder editor asks before throwing away words you have not saved.
+- The project page has a Questions section and a preview picture for links.
+
+### Changed
+- The app download is 2.6 MB instead of 19.5 MB. Unused code is now removed from release builds.
+- Settings has a **Protection** page in place of "Permissions and monitoring", and says in each lock strength what
+  happens when your time is up.
+- GoalGuard writes to the phone's storage only when something changes, not on every check.
+- Nothing GoalGuard stores is included in Android's cloud backup or in a transfer to a new phone.
+- The warning screen and Home fit at large text sizes and on short screens.
+- On wide screens the side rail keeps showing where you are, and stays clear of a camera cutout.
+- The laptop program's zip unpacks into one folder, with the licence inside.
+- Every build is checked to make sure the app still cannot use the internet.
+- The guides say plainly how each lock strength can be got around.
+
+### Updating from an earlier version
+Release builds are still signed with a one-time key, so Android will not install 0.5.1 over an older GoalGuard. Start
+the new GoalGuard Control and connect the phone. When the update is refused, choose **Remove GoalGuard from this
+phone** on the page, then install. Set your limits and reminder again afterwards; it takes a minute.
+
 ## 0.5.0
 
 ### Added
