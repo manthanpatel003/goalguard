@@ -35,10 +35,15 @@ Things to know:
 
 - After GoalGuard locks the screen, Android asks for your PIN or pattern once, not your fingerprint.
 - When a network gives the phone no internet for about 20 seconds, GoalGuard pauses blocking, because some networks
-  do not work with Private DNS and blocking may be the cause. As soon as the internet is back, blocking returns. If
-  the internet then goes again within minutes, the network is taken to refuse blocking: blocking stays paused there
-  and is tried again after 10 minutes, then 20, then 40, then once an hour. Any other network starts with blocking
-  on. The app and GoalGuard Control both say "paused" while this lasts.
+  do not work with Private DNS and blocking may be the cause. Once the internet is back, blocking returns within
+  seconds. A network is taken to refuse blocking when the internet goes right after blocking returns and is back right
+  after it is paused again. There blocking stays paused and is tried again after 10 minutes, then 20, then 40, then
+  once an hour. Blocking only ever returns while the screen is on, so a try cannot leave a sleeping phone without
+  internet. All this is remembered for Wi-Fi and for mobile data separately, and a network the phone has not met
+  starts with blocking on. The app and GoalGuard Control both say "paused" while it lasts. GoalGuard counts the 20
+  seconds only while the phone is awake, so a phone that joins such a network in your pocket can be without internet
+  until you next use it. If a Wi-Fi does not work with blocking and mobile data does, Android uses mobile data when
+  blocking is tried, and blocking stays on.
 - During a phone call the screen is not locked. The reminder still opens.
 - The blocking service sees the names of the websites the phone looks up.
 - Android requires a small permanent notification for the service that counts the time.
@@ -141,8 +146,14 @@ On a virtual phone running plain Android 16 with a stand-in Instagram.
 | Restart of the phone | Correct | Rules kept |
 | GoalGuard's process killed | Back within seconds | Back within 2 s |
 | Blocking switched off by hand | Put back at once | |
-| Network that does not work with Private DNS | Paused after 24 s, tried once more, paused again at 42 s; next try 10 minutes later | |
+| Network that does not work with Private DNS | Paused after about 20 s, tried once more 5 s after the internet was back, paused again 12 s later | |
+| Wi-Fi and mobile data that both do not work with it | Paused after 25 s, tried once more, paused again at 43 s, then left alone; the next try, 10 minutes later, took 13 s | |
+| Wi-Fi that does not work with it, mobile data that does | Android moved to mobile data after 5 s, and blocking stayed on | |
 | Network without internet that gets it back | Paused after 25 s, blocking back 6 s after the internet | |
+| A new Wi-Fi connection next to mobile data that is known not to work with it | Known within 50 s, then left alone | |
+| A try that comes due while the screen is off | Waited, and came the moment the screen went on | |
+| Blocking turned off and on from the laptop while paused | On at once | |
+| No network at all | Blocking stays on, nothing is paused | |
 | Instagram open across 3 AM | One session: the lock came 2 minutes after opening, not 2 minutes after 3 AM | |
 | Handing the count over without the battery exemption | Counting went on after blocking was turned on from the laptop | Counting went on after leaving Full lock |
 | Force stop, uninstall, clear data | Greyed out | Refused |

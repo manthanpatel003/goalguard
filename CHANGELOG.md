@@ -4,7 +4,7 @@ All notable changes, newest first. What a version means for someone using it com
 
 ## 0.5.1
 
-Fixes from five independent reviews of 0.5.0, each one checked on a virtual phone, and a much smaller download.
+Fixes from independent reviews of 0.5.0, each one checked on a virtual phone, and a much smaller download.
 
 ### Fixed
 
@@ -23,6 +23,9 @@ Fixes from five independent reviews of 0.5.0, each one checked on a virtual phon
   leave nothing counting on a phone that may close GoalGuard in the background. The hand-over now happens before the
   old way is given up, and the limit keeps running at the next strength down.
 - The widgets show the new day at 3 AM even when GoalGuard was closed.
+- After the phone was switched off suddenly, today's bar in the 7-day chart and in the weekly widget could show less
+  than Today. They now agree.
+- The today widget's last line was cut off at its narrowest size. It now shrinks to fit.
 - Where the reminder may not open over Instagram, its notification goes away when the break is over.
 - A second tap on Back could leave an empty screen.
 - "Your phone is on silent" under the voice button stayed after one try.
@@ -31,7 +34,13 @@ Fixes from five independent reviews of 0.5.0, each one checked on a virtual phon
 - When blocking had stepped aside on a network, for a sign-in page or a weak signal, it stayed off for up to ten
   minutes after the internet was back. It now returns within seconds.
 - On a network that refuses private DNS, the internet dropped for twenty seconds every ten minutes. Tries are now
-  shorter, and rarer each time: after ten minutes, twenty, forty, then once an hour.
+  shorter, and rarer each time: after ten minutes, twenty, forty, then once an hour. A weak signal is not mistaken
+  for such a network.
+- What GoalGuard has learned about a network is kept while the phone moves between Wi-Fi and mobile data. Before,
+  every move started from nothing, and two networks that both refuse private DNS could send blocking on and off.
+- On such a network blocking is now tried again only while the screen is on. A try in the background could leave a
+  sleeping phone without internet for much longer than the few seconds it is meant to take.
+- Turning blocking off and on again from the laptop starts fresh. A pause that was running used to carry over.
 - Removing GoalGuard could switch off a Private DNS setting you had chosen yourself. It now leaves the setting exactly
   as GoalGuard found it.
 - With Accessibility blocking, an address with a second "://" in it could get a blocked page past the check, or get
