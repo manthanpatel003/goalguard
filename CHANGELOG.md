@@ -32,10 +32,11 @@ Fixes from independent reviews of 0.5.0, each one checked on a virtual phone, an
 
 **Website blocking**
 - When blocking had stepped aside on a network, for a sign-in page or a weak signal, it stayed off for up to ten
-  minutes after the internet was back. It now returns within seconds.
+  minutes after the internet was back. It now returns a few seconds after the internet, though not within a minute of
+  its going: for that long Android does not check the blocking service again, and a try would fail on any network.
 - On a network that refuses private DNS, the internet dropped for twenty seconds every ten minutes. Tries are now
   shorter, and rarer each time: after ten minutes, twenty, forty, then once an hour. A weak signal is not mistaken
-  for such a network.
+  for such a network, and neither is a blocking service that could not be reached for a moment.
 - What GoalGuard has learned about a network is kept while the phone moves between Wi-Fi and mobile data. Before,
   every move started from nothing, and two networks that both refuse private DNS could send blocking on and off.
 - With the screen off, blocking no longer waits before it steps aside, and is tried again only when the screen is

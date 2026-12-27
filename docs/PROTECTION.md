@@ -35,17 +35,20 @@ Things to know:
 
 - After GoalGuard locks the screen, Android asks for your PIN or pattern once, not your fingerprint.
 - When a network gives the phone no internet for about 20 seconds, GoalGuard pauses blocking, because some networks
-  do not work with Private DNS and blocking may be the cause. Once the internet is back, blocking returns within
-  seconds. A network is taken to refuse blocking when the internet goes within seconds of blocking returning and is
-  back right after it is paused again. There blocking stays paused and is tried again after 10 minutes, then 20, then
-  40, then once an hour. All this is remembered for Wi-Fi and for mobile data separately, and only while the phone
-  stays connected: every new connection starts with blocking on. The app and GoalGuard Control both say "paused" while
-  it lasts.
-- With the screen off GoalGuard does not wait. Blocking is paused the moment a network has no internet, and is tried
-  again when the screen is on. So a sleeping phone is not left without internet, and its messages still arrive.
-  Nothing that happens while the phone sleeps counts against a network.
+  do not work with Private DNS and blocking may be the cause. Blocking returns a few seconds after the internet is
+  back, but not within about a minute of its going: when Android could not reach the blocking service, it does not
+  look again for a minute, on any network, and an earlier try would only cost the internet a second time. A network is
+  taken to refuse blocking when the internet goes within seconds of blocking returning and is back right after it is
+  paused again. There blocking stays paused and is tried again after 10 minutes, then 20, then 40, then once an hour.
+  All this is remembered for Wi-Fi and for mobile data separately, and only while the phone stays connected: every new
+  connection starts with blocking on. The app and GoalGuard Control both say "paused" while it lasts.
+- With the screen off GoalGuard does not wait. Blocking is paused the moment a network loses its internet, or after
+  four seconds on a new connection that has not had any yet, and is tried again when the screen is on. So a sleeping
+  phone is not left without internet, and its messages still arrive. Nothing that happens while the phone sleeps counts
+  against a network.
 - If a Wi-Fi does not work with blocking and mobile data does, Android uses mobile data when blocking is tried, and
-  blocking stays on.
+  blocking stays on. When mobile data then drops out, the phone goes back to that Wi-Fi, and blocking can stay paused
+  there until the Wi-Fi's next try, even if mobile data is back sooner.
 - During a phone call the screen is not locked. The reminder still opens.
 - The blocking service sees the names of the websites the phone looks up.
 - Android requires a small permanent notification for the service that counts the time.
@@ -148,14 +151,15 @@ On a virtual phone running plain Android 16 with a stand-in Instagram.
 | Restart of the phone | Correct | Rules kept |
 | GoalGuard's process killed | Back within seconds | Back within 2 s |
 | Blocking switched off by hand | Put back at once | |
-| Network that does not work with Private DNS | Paused after about 20 s, tried once more 5 s after the internet was back, paused again 12 s later | |
-| Wi-Fi and mobile data that both do not work with it | Paused after 25 s, tried once more, paused again at 47 s, then left alone; the next try, 10 minutes later, took 13 s | |
+| Network that does not work with Private DNS | Paused after 25 s. Tried once more 70 s after the start, which cost the internet for 15 s, then left alone | |
+| Wi-Fi and mobile data that both do not work with it | Paused after 25 s. Tried once more at 70 s, paused again 5 s later, then left alone | |
 | Wi-Fi that does not work with it, mobile data that does | Android moved to mobile data after 5 s, and blocking stayed on | |
-| Network without internet that gets it back | Paused after 25 s, blocking back 6 s after the internet | |
-| A new Wi-Fi connection next to mobile data that is known not to work with it | Known within 50 s, then left alone | |
+| The blocking service out of reach for one second while Android checked it, on a network with nothing wrong | Paused after 25 s, blocking back 70 s after the failure, and it stayed | |
+| The same with the screen off | Paused in the same second. Blocking back 70 s after the failure, with the screen on by then, and it stayed | |
+| A connection made while the screen is off, on a network with nothing wrong | Had internet a second later, and blocking stayed on | |
+| A connection made while the screen is off, on a network that does not work with Private DNS | Paused 4 s after connecting. Tried once more at 69 s, with the screen on by then, paused again 12 s later, then left alone | |
 | A try that comes due while the screen is off | Waited, and came the moment the screen went on | |
 | The screen going off just after blocking was tried | Paused within a second, and tried again the moment the screen went on | |
-| A network that stops working with it while the screen is off | Paused in the same second, with no wait; tried again when the screen went on | |
 | A healthy network, screen off and on | Nothing changes | |
 | Blocking turned off and on from the laptop while paused | On at once | |
 | No network at all | Blocking stays on, nothing is paused | |
