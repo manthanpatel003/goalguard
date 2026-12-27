@@ -38,8 +38,9 @@ Fixes from independent reviews of 0.5.0, each one checked on a virtual phone, an
   for such a network.
 - What GoalGuard has learned about a network is kept while the phone moves between Wi-Fi and mobile data. Before,
   every move started from nothing, and two networks that both refuse private DNS could send blocking on and off.
-- On such a network blocking is now tried again only while the screen is on. A try in the background could leave a
-  sleeping phone without internet for much longer than the few seconds it is meant to take.
+- With the screen off, blocking no longer waits before it steps aside, and is tried again only when the screen is
+  on. Before, a network that does not work with it could leave a sleeping phone without internet, and without its
+  messages, until the phone was next used.
 - Turning blocking off and on again from the laptop starts fresh. A pause that was running used to carry over.
 - Removing GoalGuard could switch off a Private DNS setting you had chosen yourself. It now leaves the setting exactly
   as GoalGuard found it.
