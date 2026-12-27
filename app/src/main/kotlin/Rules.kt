@@ -431,6 +431,16 @@ class FilterFallback {
         aside.values.forEach { it.suspectAt = null }
     }
 
+    /**
+     * The screen is on. A wait that [screenOff] cut to [GRACE_MS] gets its full time back: somebody is using the
+     * phone now, and a connection that is slow to show its internet should not cost them blocking.
+     */
+    fun screenOn() {
+        val goneAt = net.goneAt ?: return
+        // A connection that has not had internet yet has had no try either, so its wait was the long one.
+        if (id != null && !net.relaxed && !net.met && net.at != null) net.at = goneAt + PATIENCE_MS
+    }
+
     private fun stepAside(now: Long) {
         // Internet lost just inside a time still counts as inside it when the wait that followed is over.
         val prompt = justBack(now, PROMPT_MS + SHORT_PATIENCE_MS)

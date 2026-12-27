@@ -934,6 +934,94 @@ class FilterFallbackTest {
         assertTrue(f.relaxed)
     }
 
+    @Test fun `the screen coming on gives a new connection its full wait back`() {
+        connect(works = true)
+        f.screenOff(now)
+        later(1_000)
+        connect("home", false)
+        val gone = now
+        f.screenOff(now)
+        assertEquals(gone + GRACE_MS, f.at)
+        // The phone is picked up a second later. This network is slow to show its internet.
+        later(1_000)
+        f.screenOn()
+        assertEquals(gone + PATIENCE_MS, f.at)
+        later(5_000)
+        f.due(now, wanted = true)
+        assertFalse("four seconds are over, and blocking is still on", f.relaxed)
+        later(1_000)
+        verdict(true)
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `and it is short again when the screen goes off once more`() {
+        connect(works = true)
+        f.screenOff(now)
+        later(1_000)
+        connect("cafe", false)
+        val gone = now
+        f.screenOff(now)
+        later(1_000)
+        f.screenOn()
+        later(1_000)
+        f.screenOff(now)
+        assertEquals(gone + GRACE_MS, f.at)
+        assertEquals(GRACE_MS - 2_000, waitOut())
+        assertTrue(f.relaxed)
+    }
+
+    @Test fun `with the screen on a new connection without internet waits its full time`() {
+        connect(works = true)
+        f.screenOff(now)
+        later(1_000)
+        connect("cafe", false)
+        f.screenOff(now)
+        later(1_000)
+        f.screenOn()
+        assertEquals(PATIENCE_MS - 1_000, waitOut())
+        assertTrue(f.relaxed)
+    }
+
+    @Test fun `the screen coming on changes nothing else`() {
+        // Blocking simply works.
+        connect(works = true)
+        f.screenOn()
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+        // A connection that has had internet loses it with the screen on: its wait stays as it is.
+        later(60_000)
+        verdict(false)
+        val wait = f.at
+        later(1_000)
+        f.screenOn()
+        assertEquals(wait, f.at)
+        // Blocking is aside: the time of its next try stays as it is.
+        waitOut()
+        assertTrue(f.relaxed)
+        val next = f.at
+        f.screenOn()
+        assertTrue(f.relaxed)
+        assertEquals(next, f.at)
+        // No network at all.
+        connect(null, false)
+        f.screenOn()
+        assertNull(f.at)
+    }
+
+    @Test fun `a try that found no internet keeps its wait when the screen comes on`() {
+        connectToRefusingNetwork()
+        later(soon())
+        f.due(now, wanted = true)
+        assertFalse(f.relaxed)
+        // Tried with the internet there, and it went.
+        later(4_500)
+        verdict(false)
+        val wait = f.at
+        f.screenOn()
+        assertEquals(wait, f.at)
+    }
+
     @Test fun `the screen going off changes nothing where blocking simply works, or where it is already aside`() {
         connect(works = true)
         f.screenOff(now)

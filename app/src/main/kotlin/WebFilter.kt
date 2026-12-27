@@ -71,6 +71,8 @@ class WebFilter(private val context: Context, private val handler: Handler) {
 
     /** The moment [FilterFallback] asked for: blocking steps aside, or gets another try. */
     private val due = Runnable {
+        // The screen can be on before this monitor is told so.
+        if (power.isInteractive) fallback.screenOn()
         val aside = fallback.relaxed
         // A try can cost the phone its internet for some seconds, and on this clock those do not pass while it sleeps.
         // So blocking is tried again when the screen is on, which is also when there is somebody to block.
@@ -107,7 +109,7 @@ class WebFilter(private val context: Context, private val handler: Handler) {
 
     /** The screen came on. Call on [handler]'s thread. */
     fun screenOn() {
-        if (!waiting) return
+        fallback.screenOn()
         waiting = false
         keep()
     }
