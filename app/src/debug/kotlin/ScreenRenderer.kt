@@ -151,7 +151,7 @@ class ScreenRenderer : BroadcastReceiver() {
 
     /** The whole app with its navigation, opened at [start], so screenshots show the real frame. */
     private fun root(state: AppState?, start: String = Routes.HOME) = @Composable {
-        val version = "0.5.2"
+        val version = "0.5.3"
         AppRoot(
             Screens(
                 home = { HomeScreen(state, {}, it, {}) },

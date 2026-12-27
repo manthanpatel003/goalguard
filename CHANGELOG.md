@@ -2,6 +2,15 @@
 
 All notable changes, newest first. What a version means for someone using it comes before what changed inside.
 
+## 0.5.3
+
+One more fix to website blocking, found by the same review and reproduced on a virtual phone.
+
+### Fixed
+- If the blocking service could not be reached for a moment, and the phone changed networks and came back within the
+  next minute, website blocking could be paused for ten minutes on a network with nothing wrong with it. It now
+  returns when that minute is over.
+
 ## 0.5.2
 
 One small fix to website blocking, found by a review of 0.5.1 after it was published.

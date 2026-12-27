@@ -159,6 +159,7 @@ On a virtual phone running plain Android 16 with a stand-in Instagram.
 | Leaving a Wi-Fi that does not work with it for mobile data that does, 30 s after blocking failed on the Wi-Fi | Blocking came back on with the move, and stayed | |
 | The blocking service out of reach for one second while Android checked it, on a network with nothing wrong | Paused after 25 s, blocking back 70 s after the failure, and it stayed | |
 | The same with the screen off | Paused in the same second. Blocking back 70 s after the failure, with the screen on by then, and it stayed | |
+| The same on mobile data, with a Wi-Fi without internet taking the phone for half a minute in between | Blocking stayed paused when the phone was back on mobile data, came back 70 s after the failure, and stayed | |
 | A connection made while the screen is off, on a network with nothing wrong | Had internet a second later, and blocking stayed on | |
 | A connection made while the screen is off, on a network that does not work with Private DNS | Paused 4 s after connecting. Tried once more at 69 s, with the screen on by then, paused again 12 s later, then left alone | |
 | A try that comes due while the screen is off | Waited, and came the moment the screen went on | |
@@ -182,7 +183,5 @@ Known gaps in pausing and returning, found by review and left as they are:
   nothing is remembered across connections.
 - When the phone first meets Wi-Fi and mobile data that both do not work with blocking, the setting can change
   several times in the first minutes before it settles.
-- If the blocking service cannot be reached for a moment, and the phone changes networks and comes back within the
-  next minute, blocking can be paused for ten minutes on a network with nothing wrong with it. It returns by itself.
 - Turning blocking off and on again from the laptop within a minute of the internet going can cost the internet once
   more, for about 25 seconds.

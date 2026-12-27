@@ -39,8 +39,8 @@ If you lose the key, users must remove GoalGuard and install it again. Their lim
 
 4. Commit, wait for the Build workflow to pass on `main`, then tag and push:
 
-       git tag v0.5.2
-       git push origin v0.5.2
+       git tag v0.5.3
+       git push origin v0.5.3
 
 The workflow refuses a tag that does not match `versionName`, GoalGuard Control's `VERSION` or a section of the
 changelog. It runs the tests again, and refuses an APK that asks for the `INTERNET` permission.
@@ -61,7 +61,7 @@ from Google.
 The APK is marked `testOnly`, which keeps a recovery command working (see [SECURITY.md](../SECURITY.md)). Android will
 not install such an APK by tapping it. Install it from a computer:
 
-    adb install -r -t GoalGuard-0.5.2.apk
+    adb install -r -t GoalGuard-0.5.3.apk
 
 or start GoalGuard Control from the zip and follow its steps.
 

@@ -11,8 +11,8 @@ android {
         applicationId = "com.goalguard.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.5.2"
+        versionCode = 9
+        versionName = "0.5.3"
     }
     // A release is signed with the project's own key when the GOALGUARD_ variables are set (docs/RELEASING.md).
     // Without them it is signed like a debug build: it installs, but cannot update an app signed with another key.
