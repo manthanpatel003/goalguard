@@ -27,7 +27,9 @@ If you lose the key, users must remove GoalGuard and install it again. Their lim
 ## Each release
 
 1. Set `versionCode` (one higher) and `versionName` in `app/build.gradle.kts`, and `VERSION` in
-   `laptop/control/goalguard_control.py`. A test fails while the two disagree.
+   `laptop/control/goalguard_control.py`. Set the same version in the sample answer the phone and the laptop are
+   both tested against: `laptop/control/tests/phone_status.json`, `STATUS` in `laptop/control/tests/test_control.py`
+   and `LaptopLinkTest.kt`. The tests fail while these disagree.
 2. Add the version's section at the top of `CHANGELOG.md`, with a heading of exactly `## <version>`. It becomes the
    release notes.
 3. Check locally:
@@ -37,8 +39,8 @@ If you lose the key, users must remove GoalGuard and install it again. Their lim
 
 4. Commit, wait for the Build workflow to pass on `main`, then tag and push:
 
-       git tag v0.5.1
-       git push origin v0.5.1
+       git tag v0.5.2
+       git push origin v0.5.2
 
 The workflow refuses a tag that does not match `versionName`, GoalGuard Control's `VERSION` or a section of the
 changelog. It runs the tests again, and refuses an APK that asks for the `INTERNET` permission.
@@ -59,7 +61,7 @@ from Google.
 The APK is marked `testOnly`, which keeps a recovery command working (see [SECURITY.md](../SECURITY.md)). Android will
 not install such an APK by tapping it. Install it from a computer:
 
-    adb install -r -t GoalGuard-0.5.1.apk
+    adb install -r -t GoalGuard-0.5.2.apk
 
 or start GoalGuard Control from the zip and follow its steps.
 

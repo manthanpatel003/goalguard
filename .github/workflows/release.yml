@@ -90,13 +90,20 @@ jobs:
           chmod +x pack/GoalGuard-Control/goalguard-control.sh
           (cd pack && zip -r -X "../dist/GoalGuard-Control-$VERSION.zip" GoalGuard-Control)
           (cd dist && sha256sum * > SHA256SUMS.txt)
-          # This version's part of the changelog becomes the release notes.
-          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          # This version's part of the changelog becomes the release notes. A release page keeps every line break,
+          # so the changelog's wrapped lines are joined into one line each.
+          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md | awk '
+            function flush() { if (buf != "") print buf; buf = "" }
+            /^$/ || /^#/ || /^\*\*.*\*\*$/ { flush(); print; next }
+            /^- / { flush(); buf = $0; next }
+            { sub(/^ +/, ""); buf = (buf == "" ? $0 : buf " " $0) }
+            END { flush() }' > notes.md
           {
             printf '\n## Install\n\n'
             printf 'Download **GoalGuard-Control-%s.zip**, unzip it, start it and follow its steps. The README has them in full.\n' "$VERSION"
             printf 'With `adb` alone: `adb install -r -t GoalGuard-%s.apk`. The `-t` is needed.\n' "$VERSION"
-            if [ -z "$GOALGUARD_KEYSTORE" ]; then
+            # Said once: by the changelog where it has its own words for it, otherwise here.
+            if [ -z "$GOALGUARD_KEYSTORE" ] && ! grep -q '^### Updating' notes.md; then
               printf '\n**Updating from an earlier version:** this build is signed with a one-time key, so Android will not install it over an older GoalGuard. '
               printf 'In GoalGuard Control choose **Remove GoalGuard** first, then install this one. Your limits and reminder are set again in a minute.\n'
             fi
