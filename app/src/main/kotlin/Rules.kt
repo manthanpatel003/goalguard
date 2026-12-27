@@ -379,21 +379,27 @@ class FilterFallback {
     }
 
     /**
-     * The screen is off. A wait for the internet ends at once, and a try too young to have shown anything is put off:
-     * until the next try on a network that has refused blocking before, until the screen is on again on any other.
+     * The screen is off: it went off just now, or Android reported on the network while it was off. A wait for the
+     * internet ends at once. A try too young to have shown anything is put off: until the next try on a network that
+     * has refused blocking before, until the screen is on again on any other. And a try that has held is settled, so
+     * that nothing that happens while the phone sleeps is held against the network. On this clock the internet going
+     * an hour into the phone's sleep could not be told from the internet going seconds after blocking returned.
      */
     fun screenOff(now: Long) {
         if (id == null || net.relaxed) return
         val backAt = net.backAt
         when {
             net.at != null -> stepAside(now)
-            backAt != null && now - backAt < STALE_MS -> {
+            backAt == null -> Unit
+            now - backAt < STALE_MS -> {
                 net.relaxed = true
                 net.backAt = null
                 net.lost = false
                 net.suspectAt = null
                 net.at = now + if (net.refused > 0) retryMs(net.refused) else 0
             }
+            // Blocking has been on here for a while and the internet never went: this network works with it.
+            net.works -> accepted()
         }
     }
 

@@ -2,6 +2,7 @@ package com.goalguard.app
 
 import com.goalguard.app.FilterFallback.Companion.CONFIRM_MS
 import com.goalguard.app.FilterFallback.Companion.HELD_MS
+import com.goalguard.app.FilterFallback.Companion.MAX_EARLY
 import com.goalguard.app.FilterFallback.Companion.MAX_RETRY_MS
 import com.goalguard.app.FilterFallback.Companion.PATIENCE_MS
 import com.goalguard.app.FilterFallback.Companion.PROMPT_MS
@@ -28,6 +29,12 @@ class FilterFallbackTest {
 
     /** Android changes its mind about the network the phone is on. */
     private fun verdict(works: Boolean) = f.network(on, works, now)
+
+    /** The same while the screen is off, when every word from Android is followed by a look at the screen. */
+    private fun verdictAsleep(works: Boolean) {
+        verdict(works)
+        f.screenOff(now)
+    }
 
     /** Lets the waiting time pass and answers it, as the phone's timer would. */
     private fun waitOut(wanted: Boolean = true): Long {
@@ -670,6 +677,73 @@ class FilterFallbackTest {
         f.screenOff(now)
         assertFalse(f.relaxed)
         assertNull(f.at)
+    }
+
+    @Test fun `the internet going while the phone sleeps is not held against the try before it`() {
+        moveToMobileFromRefusingWifi()
+        // Blocking came back on by the move, and held while the phone was in use. Then the screen goes off.
+        later(15_000)
+        f.screenOff(now)
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+        // An hour into the phone's sleep the signal dips. On this clock that is seconds after blocking returned.
+        later(5_000)
+        verdictAsleep(false)
+        assertTrue("with the screen off nothing is waited for", f.relaxed)
+        later(2_000)
+        verdictAsleep(true)
+        assertEquals("due within seconds, for the next time the screen is on: no refusal", SOON_MS, waitOut())
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `dips in a sleeping phone's signal never add up to a refusal`() {
+        connect(works = true)
+        repeat(2 * MAX_EARLY) {
+            // The phone is used for a while, with blocking back on, and put away.
+            later(15_000)
+            f.screenOff(now)
+            later(3_000)
+            verdictAsleep(false)
+            assertTrue(f.relaxed)
+            later(1_000)
+            verdictAsleep(true)
+            assertEquals("back as soon as the screen is on", SOON_MS, waitOut())
+            assertFalse(f.relaxed)
+        }
+    }
+
+    @Test fun `a try that held until the screen went off clears a network of its refusals`() {
+        connectToRefusingNetwork()
+        tryAndFail()
+        // The next try holds: whatever stood in the way of blocking is gone.
+        waitOut()
+        later(STALE_MS)
+        f.screenOff(now)
+        assertFalse(f.relaxed)
+        later(5_000)
+        verdictAsleep(false)
+        later(1_000)
+        verdictAsleep(true)
+        assertEquals("tried again within seconds, not after ten minutes", SOON_MS, waitOut())
+    }
+
+    @Test fun `a network that refuses blocking is found out also when the screen goes off during the wait`() {
+        connect(works = false)
+        waitOut()
+        verdict(true)
+        waitOut()
+        assertFalse("blocking is being tried", f.relaxed)
+        later(4_000)
+        verdict(false)
+        later(2_000)
+        f.screenOff(now)
+        assertTrue(f.relaxed)
+        val aside = now
+        later(3_000)
+        verdictAsleep(true)
+        assertTrue(f.relaxed)
+        assertEquals("both signs were there, so it is left alone until the next try", aside + RETRY_MS, f.at)
     }
 
     @Test fun `the screen going off changes nothing where blocking simply works, or where it is already aside`() {

@@ -38,10 +38,12 @@ Things to know:
   do not work with Private DNS and blocking may be the cause. Once the internet is back, blocking returns within
   seconds. A network is taken to refuse blocking when the internet goes within seconds of blocking returning and is
   back right after it is paused again. There blocking stays paused and is tried again after 10 minutes, then 20, then
-  40, then once an hour. All this is remembered for Wi-Fi and for mobile data separately, and a network the phone has
-  not met starts with blocking on. The app and GoalGuard Control both say "paused" while it lasts.
+  40, then once an hour. All this is remembered for Wi-Fi and for mobile data separately, and only while the phone
+  stays connected: every new connection starts with blocking on. The app and GoalGuard Control both say "paused" while
+  it lasts.
 - With the screen off GoalGuard does not wait. Blocking is paused the moment a network has no internet, and is tried
   again when the screen is on. So a sleeping phone is not left without internet, and its messages still arrive.
+  Nothing that happens while the phone sleeps counts against a network.
 - If a Wi-Fi does not work with blocking and mobile data does, Android uses mobile data when blocking is tried, and
   blocking stays on.
 - During a phone call the screen is not locked. The reminder still opens.
