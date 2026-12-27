@@ -55,3 +55,87 @@
 
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+
+/*
+ * Browsers from before 2024 do not know light-dark(). They get the same colours the long way. The app's test suite
+ * checks these against the lines above.
+ */
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    --primary: #1F6B59;
+    --on-primary: #FFFFFF;
+    --primary-container: #B2EEDB;
+    --on-primary-container: #002019;
+    --secondary-container: #CDE8DE;
+    --on-secondary-container: #07201A;
+    --surface: #F6FAF7;
+    --on-surface: #171D1B;
+    --on-surface-variant: #3F4945;
+    --surface-container-low: #F0F5F1;
+    --surface-container: #EAEFEB;
+    --surface-container-highest: #DEE4E0;
+    --inverse-surface: #2C3230;
+    --inverse-on-surface: #EDF2EE;
+    --outline: #6F7975;
+    --outline-variant: #BFC9C4;
+    --error: #B3261E;
+    --error-container: #F9DEDC;
+    --on-error-container: #410E0B;
+    --success: #1F6B59;
+    --warning: #7C5800;
+    --warning-container: #FFDEA6;
+    --on-warning-container: #271900;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --primary: #8FD3BF;
+      --on-primary: #00382C;
+      --primary-container: #1E4F43;
+      --on-primary-container: #B2EEDB;
+      --secondary-container: #354B44;
+      --on-secondary-container: #CFE9DF;
+      --surface: #0F1513;
+      --on-surface: #DEE4E0;
+      --on-surface-variant: #BFC9C4;
+      --surface-container-low: #171D1B;
+      --surface-container: #1B211F;
+      --surface-container-highest: #303634;
+      --inverse-surface: #DEE4E0;
+      --inverse-on-surface: #2C3230;
+      --outline: #89938E;
+      --outline-variant: #3F4945;
+      --error: #F2B8B5;
+      --error-container: #8C1D18;
+      --on-error-container: #F9DEDC;
+      --success: #8FD3BF;
+      --warning: #F0BF6C;
+      --warning-container: #4A3500;
+      --on-warning-container: #FFDEA6;
+    }
+  }
+  :root[data-theme="dark"] {
+    --primary: #8FD3BF;
+    --on-primary: #00382C;
+    --primary-container: #1E4F43;
+    --on-primary-container: #B2EEDB;
+    --secondary-container: #354B44;
+    --on-secondary-container: #CFE9DF;
+    --surface: #0F1513;
+    --on-surface: #DEE4E0;
+    --on-surface-variant: #BFC9C4;
+    --surface-container-low: #171D1B;
+    --surface-container: #1B211F;
+    --surface-container-highest: #303634;
+    --inverse-surface: #DEE4E0;
+    --inverse-on-surface: #2C3230;
+    --outline: #89938E;
+    --outline-variant: #3F4945;
+    --error: #F2B8B5;
+    --error-container: #8C1D18;
+    --on-error-container: #F9DEDC;
+    --success: #8FD3BF;
+    --warning: #F0BF6C;
+    --warning-container: #4A3500;
+    --on-warning-container: #FFDEA6;
+  }
+}

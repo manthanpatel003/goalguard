@@ -18,9 +18,10 @@
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.1-2.8 7.5-7 9.5-4.2-2-7-5.4-7-9.5V6z"/></symbol>
   <symbol id="i-message" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4.5 4v-4H4zM8 9h8M8 12.2h5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-remove" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
 </svg>
 
-<a class="skip" href="#main">Skip to the page</a>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="top">
   <p class="brand">
@@ -33,7 +34,10 @@
 <main id="main" class="layout">
   <!-- Left: what the phone is doing right now. Until a phone is connected, the steps to connect one. -->
   <div class="now">
-    <p class="notice" id="stopped" role="alert" hidden>GoalGuard Control has stopped on this computer. Start it again, then reload this page.</p>
+    <div class="notice" id="stopped" role="alert" hidden>
+      <p id="stopped-text">GoalGuard Control has stopped on this computer. Start it again, then reload this page.</p>
+      <button class="button" type="button" id="reload">Reload</button>
+    </div>
     <section id="connect" aria-labelledby="connect-title" hidden>
       <h1 id="connect-title">Connect your phone</h1>
       <p class="supporting">Your limits can only be changed here, through the USB cable. Nothing goes over the internet, and there is no account.</p>
@@ -63,7 +67,7 @@
   </div>
 
   <!-- Right: what can be changed from here. -->
-  <div class="controls" id="controls">
+  <div class="controls locked" id="controls">
     <section class="preview" aria-labelledby="preview-title">
       <h2 id="preview-title">Once it's connected</h2>
       <ul class="can">
@@ -77,7 +81,7 @@
     <section aria-labelledby="limits-title">
       <h2 id="limits-title"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg>Limits</h2>
       <form id="limits-form" novalidate>
-        <fieldset>
+        <fieldset disabled>
           <legend class="visually-hidden">Instagram limits in minutes</legend>
           <p class="sentence">
             <span>Instagram for</span>
@@ -100,7 +104,7 @@
             <button class="button" type="submit" id="limits-save" disabled>Save to phone</button>
             <button class="button text" type="button" id="limits-undo" disabled>Put back</button>
           </div>
-          <p class="supporting">A fresh day starts at <span id="reset-hour">3 AM</span>. Saving new limits ends a break that is running.</p>
+          <p class="supporting">A fresh day starts at <span id="reset-hour">3 AM</span>. New limits count for today from its start, so the time already used is measured against them.</p>
         </fieldset>
       </form>
     </section>
@@ -110,7 +114,7 @@
       <p class="supporting">The words you see when your time is up. Write them as the person you want to be.</p>
       <div class="split">
         <form id="message-form" novalidate>
-          <fieldset>
+          <fieldset disabled>
             <label for="message">Your reminder</label>
             <textarea id="message" name="message" rows="8" maxlength="2000" spellcheck="true"></textarea>
             <p class="count" id="message-count" aria-live="off">0 of 2000</p>
@@ -134,7 +138,7 @@
       <h2 id="websites-title"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>Websites</h2>
       <p class="status" id="filter-status"><span class="dot" aria-hidden="true"></span><span id="filter-text">Checking</span></p>
       <p class="supporting" id="filter-note"></p>
-      <fieldset>
+      <fieldset disabled>
         <div class="actions">
           <button class="button tonal" type="button" id="filter-toggle" hidden>Turn blocking on</button>
           <button class="button text" type="button" id="filter-test" hidden>Test it</button>
@@ -148,6 +152,18 @@
       <div class="level"><span class="level-bars" id="level-bars" aria-hidden="true"><i></i><i></i><i></i></span><strong id="level-name">–</strong></div>
       <p class="supporting" id="level-note"></p>
       <dl class="rows" id="protection-rows"></dl>
+      <fieldset disabled><div class="update" id="update"></div></fieldset>
+    </section>
+
+    <section aria-labelledby="remove-title">
+      <h2 id="remove-title"><svg class="icon" aria-hidden="true"><use href="#i-remove"/></svg>Remove GoalGuard</h2>
+      <p class="supporting" id="remove-note"></p>
+      <fieldset disabled>
+        <div class="actions">
+          <button class="button text danger" type="button" id="remove">Remove GoalGuard from this phone</button>
+        </div>
+      </fieldset>
+      <p class="problem" id="remove-problem" role="alert"></p>
     </section>
   </div>
 </main>

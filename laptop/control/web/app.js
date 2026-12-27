@@ -14,34 +14,60 @@
 
   let state = null;       // The server's last answer.
   let receivedAt = 0;     // When it arrived, by this computer's clock.
-  let lost = false;       // The server itself stopped answering.
+  let lost = '';          // Why the server can't be used: '' (it can), 'stopped', 'restarted' or 'broken'.
+  let lostWhy = '';
   let saved = { limits: null, message: null };
+  let touched = { limits: false, message: false };  // The owner is typing, so the phone's answer must not overwrite it.
+  let failed = { limits: '', message: '', connect: '', remove: '' };  // What went wrong last time, until the next try.
   let sending = false;
 
   // Talking to the server on this computer
 
-  async function api(path, body) {
+  async function api(path, body, patience = 60000) {
     const options = { headers: { 'X-GoalGuard-Token': token } };
     if (body !== undefined) {
       options.method = 'POST';
       options.headers['Content-Type'] = 'application/json';
       options.body = JSON.stringify(body);
     }
-    const response = await fetch(path, options);
+    // A question that is never answered must not hold up the ones after it.
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), patience);
+    options.signal = stop.signal;
+    let response;
+    try {
+      response = await fetch(path, options);
+    } catch (error) {
+      throw Object.assign(new Error('GoalGuard Control is not answering'), { stopped: true });
+    } finally {
+      clearTimeout(timer);
+    }
     const data = await response.json().catch(() => ({ error: 'No answer' }));
-    if (!response.ok || data.error) throw new Error(data.error || 'Something went wrong');
+    if (!response.ok || data.error) throw Object.assign(new Error(data.error || 'Something went wrong'), { status: response.status });
     return data;
   }
 
-  async function refresh() {
+  // One question at a time. If adb is slow, the next question waits instead of piling up behind it.
+  let asking = null;
+  function refresh() {
+    if (!asking) asking = ask().finally(() => { asking = null; });
+    return asking;
+  }
+  async function ask() {
     try {
       state = await api('/api/state');
       receivedAt = Date.now();
-      lost = false;
+      lost = '';
     } catch (error) {
-      lost = true;
+      lost = error.stopped ? 'stopped' : error.status === 403 ? 'restarted' : 'broken';
+      lostWhy = error.message;
     }
     render();
+  }
+  // After a change: an answer that was already on its way may be from before the change, so ask once more.
+  async function refreshAfterChange() {
+    if (asking) await asking;
+    return refresh();
   }
 
   // Words for times, the same as on the phone
@@ -75,6 +101,13 @@
     if (rest < 1 || rest > 720) return 'The break must be 1 to 720 minutes';
     return null;
   }
+  // "0.5.1" as [0, 5, 1], and whether the first is older than the second.
+  const versionParts = (text) => (String(text).match(/\d+/g) || []).slice(0, 3).map(Number);
+  function olderThan(a, b) {
+    const x = versionParts(a), y = versionParts(b);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+    return false;
+  }
 
   // Small helpers for building the page
 
@@ -82,6 +115,12 @@
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function button(className, text, onClick) {
+    const node = el('button', className, text);
+    node.type = 'button';
+    node.addEventListener('click', onClick);
     return node;
   }
   function icon(name) {
@@ -110,72 +149,109 @@
     node.textContent = text;
     node.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => node.classList.remove('show'), 4000);
+    toastTimer = setTimeout(() => {
+      node.classList.remove('show');
+      // Emptied once it has faded, so a screen reader does not find old news there.
+      toastTimer = setTimeout(() => { node.textContent = ''; }, 400);
+    }, 4000);
   }
   function setStatus(node, textNode, text, tone) {
     node.classList.toggle('good', tone === 'good');
     node.classList.toggle('attention', tone === 'attention');
-    textNode.textContent = text;
+    if (textNode.textContent !== text) textNode.textContent = text;
+  }
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
   }
 
   // The steps of connecting a phone
 
+  let drawnSteps = '';
   function steps() {
-    const stage = lost ? 'lost' : state.stage;
-    const order = { no_adb: 0, no_phone: 1, unauthorized: 2, offline: 2, choose: 2, not_installed: 3, no_answer: 3, old_app: 3, ready: 4 };
+    const stage = state.stage;
+    // Built again only when something changed. A list that is rebuilt every three seconds throws the keyboard out of it.
+    const drawing = JSON.stringify([stage, state.devices, state.apk, state.problem, state.wanted, failed.connect, sending]);
+    if (drawing === drawnSteps) return;
+    drawnSteps = drawing;
+    const order = { no_adb: 0, adb_failed: 0, no_phone: 1, unauthorized: 2, no_permission: 2, offline: 2, choose: 2, not_installed: 3, no_answer: 3, old_app: 3, ready: 4 };
     const now = order[stage] ?? 0;
+    const text = (words) => el('p', 'supporting', words);
+    const install = (label, done) => {
+      const node = button('button', label, () => act(() => api('/api/install', {}, 240000), done, 'connect'));
+      node.disabled = sending;
+      return node;
+    };
+    // An app that is too old, or cannot answer, may not take an update either. Removing it must still be possible from here.
+    const removal = () => {
+      const node = button('button text danger', 'Remove GoalGuard from this phone', askRemove);
+      node.disabled = sending;
+      return node;
+    };
+    const choices = (...nodes) => { const row = el('div', 'choices'); row.append(...nodes); return row; };
     const list = [
       {
         title: 'Phone tools on this laptop',
-        body: () => [el('p', 'supporting', 'GoalGuard Control talks to your phone with adb, a small program from Google that comes in Android platform-tools. Put the platform-tools folder next to GoalGuard Control, or start it with --adb and the place where adb is. Then start GoalGuard Control again.')],
+        body: () => stage === 'adb_failed'
+          ? [text(state.problem || 'adb is not working on this computer.'), text('Close other programs that use the phone, such as Android Studio. If that does not help, restart the computer or get Android platform-tools again.')]
+          : [text('GoalGuard Control talks to your phone with adb, a small program from Google that comes in Android platform-tools. Put the platform-tools folder inside the control folder, next to goalguard_control.py, or start GoalGuard Control with --adb and the place where adb is. Then start it again.')],
       },
       {
         title: 'USB debugging on your phone',
-        body: () => [el('p', 'supporting', 'On the phone, open GoalGuard, then Settings, then Laptop control. It shows the two switches to turn on. Then plug the phone into this laptop and unlock it.')],
+        body: () => [text('On the phone, open Settings, then About phone, and tap Build number seven times. Then open Developer options and turn on USB debugging. Plug the phone into this laptop and unlock it. Once GoalGuard is installed, its Laptop control page shows the same switches.')],
       },
       {
         title: 'Allow this laptop',
         body: () => {
-          if (stage === 'unauthorized') return [el('p', 'supporting', 'Look at your phone. Android is asking whether to allow USB debugging from this computer. Tap Allow.')];
-          if (stage === 'offline') return [el('p', 'supporting', 'The phone is plugged in but not answering. Unplug the cable, plug it in again and unlock the phone.')];
+          if (stage === 'unauthorized') return [text('Look at your phone. Android is asking whether to allow USB debugging from this computer. Tap Allow.')];
+          if (stage === 'no_permission') return [text('This computer is not allowed to talk to phones over USB yet. On Linux that takes a udev rule for Android devices: install the package android-udev-rules or android-sdk-platform-tools-common, then unplug the phone and plug it in again.')];
+          if (stage === 'offline') return [text('The phone is plugged in but not answering. Unplug the cable, plug it in again and unlock the phone.')];
           const choices = el('div', 'choices');
           for (const device of state.devices.filter((d) => d.state === 'device')) {
-            const button = el('button', 'button tonal', device.model || device.serial);
-            button.type = 'button';
-            button.addEventListener('click', () => act(() => api('/api/choose', { serial: device.serial })));
-            choices.append(button);
+            const node = button('button tonal', device.model ? device.model + ' · ' + device.serial : device.serial, () => act(() => api('/api/choose', { serial: device.serial }), undefined, 'connect'));
+            node.disabled = sending;
+            choices.append(node);
           }
-          return [el('p', 'supporting', 'More than one phone is plugged in. Which one is yours?'), choices];
+          const absent = state.wanted && !state.devices.some((d) => d.serial === state.wanted);
+          return [text(absent ? 'The phone you chose before (' + state.wanted + ') is not connected. Plug it in, or pick the phone to use.' : 'More than one phone is plugged in. Which one is yours?'), choices];
         },
       },
       {
         title: 'GoalGuard on the phone',
         body: () => {
-          if (stage === 'old_app') return [el('p', 'supporting', state.problem)];
-          if (stage === 'no_answer') return [el('p', 'supporting', 'GoalGuard is installed but did not answer. Unlock the phone and open GoalGuard once.')];
-          if (!state.apk) return [el('p', 'supporting', "GoalGuard isn't on this phone yet. Get the APK from the project's Releases page, save it next to GoalGuard Control with the name GoalGuard.apk, and this step will offer to install it.")];
-          const button = el('button', 'button', 'Install GoalGuard');
-          button.type = 'button';
-          button.addEventListener('click', () => act(() => api('/api/install', {}), 'GoalGuard is installed. Open it on the phone.'));
-          return [el('p', 'supporting', "GoalGuard isn't on this phone yet. The APK next to GoalGuard Control can be installed now."), button];
+          if (stage === 'old_app') {
+            return state.apk
+              ? [text(state.problem), text('If Android refuses the update, remove GoalGuard and install it again. The limits and the reminder are then set again.'),
+                choices(install('Install the newest version', 'GoalGuard is up to date on the phone'), removal())]
+              : [text(state.problem), choices(removal())];
+          }
+          if (stage === 'no_answer') {
+            return [text(state.problem || 'GoalGuard is installed but did not answer. Unlock the phone and open GoalGuard once.'),
+              text('If it stays silent, it can be taken off the phone and installed again.'), choices(removal())];
+          }
+          if (!state.apk) return [text("GoalGuard isn't on this phone yet. Get the APK from the project's Releases page, save it next to GoalGuard Control with the name GoalGuard.apk, and this step will offer to install it.")];
+          return [text("GoalGuard isn't on this phone yet. The APK next to GoalGuard Control can be installed now."), install('Install GoalGuard', 'GoalGuard is installed. Open it on the phone.')];
         },
       },
     ];
-    const holder = $('steps');
-    holder.replaceChildren(...list.map((step, i) => {
+    $('steps').replaceChildren(...list.map((step, i) => {
       const item = el('li', i < now ? 'done' : i === now ? 'now' : '');
       const bullet = el('span', 'bullet');
       if (i < now) bullet.append(icon('i-check')); else bullet.textContent = String(i + 1);
-      const text = el('div');
+      const words = el('div');
       const title = el('p', 'title', step.title);
       if (i < now) title.append(el('small', '', 'Done'));
-      text.append(title);
+      words.append(title);
       if (i === now) {
         const body = el('div', 'body');
         body.append(...step.body());
-        text.append(body);
+        if (failed.connect) {
+          const problem = el('p', 'problem', failed.connect);
+          problem.setAttribute('role', 'alert');
+          body.append(problem);
+        }
+        words.append(body);
       }
-      item.append(bullet, text);
+      item.append(bullet, words);
       return item;
     }));
   }
@@ -184,7 +260,8 @@
 
   function mirror() {
     const phone = state.phone;
-    const elapsed = Date.now() - receivedAt;
+    // Only for a few seconds: after a pause (a sleeping laptop, a hidden page) the next answer brings the real time.
+    const elapsed = Math.max(0, Math.min(Date.now() - receivedAt, 10000));
     const now = phone.now + elapsed;
     const daily = phone.daily * MIN, session = phone.session * MIN, rest = phone.break * MIN;
     const moving = phone.inUse && phone.block === 'NONE' ? elapsed : 0;
@@ -202,47 +279,56 @@
     bars.classList.toggle('low', phone.block === 'NONE' && left > 0 && left < MIN);
 
     if (!phone.counting) {
-      $('hero-label').textContent = 'Instagram time';
-      hero.textContent = 'Not counted yet';
+      setText($('hero-label'), 'Instagram time');
+      setText(hero, 'Not counted yet');
       fillBars(bars, count, count);
-      $('hero-after').textContent = 'Open GoalGuard on the phone and allow usage access.';
+      setText($('hero-after'), 'Open GoalGuard on the phone and allow usage access.');
     } else if (phone.block === 'DAY') {
-      $('hero-label').textContent = 'Instagram is closed';
-      hero.textContent = 'Done for today';
+      setText($('hero-label'), 'Instagram is closed');
+      setText(hero, 'Done for today');
       fillBars(bars, count, 0);
-      $('hero-after').textContent = 'It opens again at ' + reset + ', ' + formatWait(phone.resetAt - now) + '.';
+      setText($('hero-after'), 'It opens again at ' + reset + ', ' + formatWait(phone.resetAt - now) + '.');
     } else if (phone.block === 'BREAK') {
-      $('hero-label').textContent = 'Break ends in';
-      hero.textContent = formatTime(Math.ceil(breakLeft / 1000));
+      setText($('hero-label'), 'Break ends in');
+      setText(hero, formatTime(Math.ceil(breakLeft / 1000)));
       fillBars(bars, count, rest > 0 ? (1 - breakLeft / rest) * count : 0);
-      $('hero-after').textContent = 'Instagram opens again at ' + formatClock(phone.breakUntil) + '.';
+      setText($('hero-after'), 'Instagram opens again at ' + formatClock(phone.breakUntil) + '.');
     } else {
-      $('hero-label').textContent = 'Left in this session';
-      hero.textContent = formatTime(Math.ceil(left / 1000));
+      setText($('hero-label'), 'Left in this session');
+      setText(hero, formatTime(Math.ceil(left / 1000)));
       fillBars(bars, count, left / session * count);
-      $('hero-after').textContent = phone.inUse ? 'Instagram is open on the phone right now.' : '';
+      setText($('hero-after'), phone.inUse ? 'Instagram is open on the phone right now.' : '');
     }
 
     const blocks = phone.daily % phone.session === 0 && phone.daily / phone.session >= 2 && phone.daily / phone.session <= 24 ? phone.daily / phone.session : 1;
     fillBars($('strip'), blocks, dayLeft / daily * blocks);
-    $('stat-used').textContent = formatDuration(used);
-    $('stat-left').textContent = formatDuration(dayLeft);
-    $('stat-reset').textContent = reset;
+    // In whole minutes, rounded together, so used and left always add up to the limit.
+    const shownUsed = Math.floor(used / MIN) * MIN;
+    setText($('stat-used'), formatDuration(shownUsed));
+    setText($('stat-left'), formatDuration(phone.block === 'DAY' ? 0 : Math.max(0, daily - shownUsed)));
+    setText($('stat-reset'), reset);
     week(phone, used);
   }
 
+  let drawnWeek = '';
   function week(phone, usedNow) {
     const holder = $('week');
     const days = (phone.week || []).slice(-7);
     if (!days.length) {
+      drawnWeek = '';
       holder.replaceChildren();
-      $('week-caption').textContent = '';
-      $('week-note').textContent = phone.counting ? "Reading the phone's records" : '';
+      holder.removeAttribute('aria-label');
+      setText($('week-caption'), '');
+      setText($('week-note'), phone.counting ? "Reading the phone's records" : '');
       return;
     }
     days[days.length - 1] = Math.floor(usedNow / MIN);
-    const top = Math.max(phone.daily * 1.25, ...days.map((d) => d ?? 0));
     const goalDay = new Date(phone.now - phone.resetHour * 3600000);
+    // The chart only changes once a minute, so it is not rebuilt every second.
+    const drawing = JSON.stringify([days, phone.daily, goalDay.toDateString()]);
+    if (drawing === drawnWeek) return;
+    drawnWeek = drawing;
+    const top = Math.max(phone.daily * 1.25, ...days.map((d) => d ?? 0));
     const yesterday = days[days.length - 2];
     $('week-note').textContent = yesterday == null ? 'No record for yesterday.'
       : yesterday === 0 ? 'No Instagram yesterday.'
@@ -277,7 +363,7 @@
     const typed = readLimits();
     const problem = limitsProblem(typed.daily, typed.session, typed.break);
     const dirty = saved.limits !== null && !sameLimits(typed, saved.limits);
-    $('limits-problem').textContent = dirty && problem ? problem : '';
+    setText($('limits-problem'), dirty && problem ? problem : failed.limits);
     $('limits-save').disabled = !dirty || !!problem || sending || !ready();
     $('limits-undo').disabled = !dirty || sending;
     if (!problem) {
@@ -285,34 +371,41 @@
       rhythm.style.setProperty('--on', typed.session + 'fr');
       rhythm.style.setProperty('--off', typed.break + 'fr');
       const sessions = typed.daily / typed.session;
-      $('rhythm-note').textContent = formatDuration(typed.session * MIN) + ' on, ' + formatDuration(typed.break * MIN) + ' off' +
-        (Number.isInteger(sessions) ? ', ' + sessions + (sessions === 1 ? ' time' : ' times') + ' a day.' : ', until ' + formatDuration(typed.daily * MIN) + ' is used.');
+      setText($('rhythm-note'), formatDuration(typed.session * MIN) + ' on, ' + formatDuration(typed.break * MIN) + ' off' +
+        (Number.isInteger(sessions) ? ', ' + sessions + (sessions === 1 ? ' time' : ' times') + ' a day.' : ', until ' + formatDuration(typed.daily * MIN) + ' is used.'));
     }
     return dirty;
   }
-
   function showLimits(limits) {
-    const untouched = !limitsChangedByOwner();
     saved.limits = limits;
-    if (untouched) for (const key of Object.keys(fields)) fields[key].value = limits[key];
+    if (!touched.limits) for (const key of Object.keys(fields)) if (fields[key].value !== String(limits[key])) fields[key].value = limits[key];
     limitsChanged();
   }
-  // While the owner is typing, an answer from the phone must not overwrite their numbers.
-  const limitsChangedByOwner = () => saved.limits !== null && !sameLimits(readLimits(), saved.limits);
+  function limitsTyped() {
+    touched.limits = true;
+    failed.limits = '';
+    limitsChanged();
+  }
 
-  for (const button of document.querySelectorAll('.stepper button')) {
-    button.addEventListener('click', () => {
-      const input = fields[button.dataset.for];
-      const by = Number(button.dataset.by);
+  for (const stepper of document.querySelectorAll('.stepper button')) {
+    stepper.addEventListener('click', () => {
+      const input = fields[stepper.dataset.for];
+      const by = Number(stepper.dataset.by);
       const value = /^\d+$/.test(input.value.trim()) ? Number(input.value) : 0;
       // Steps land on round numbers: 60, 65, 70, not 61, 66.
       const next = by > 0 ? Math.floor(value / by) * by + by : Math.ceil(value / -by) * -by + by;
       input.value = Math.max(1, next);
-      limitsChanged();
+      limitsTyped();
     });
   }
-  for (const input of Object.values(fields)) input.addEventListener('input', limitsChanged);
+  for (const input of Object.values(fields)) {
+    input.addEventListener('input', limitsTyped);
+    // Typed back to what the phone has: from here on the phone's answers show again.
+    input.addEventListener('blur', () => { if (sameLimits(readLimits(), saved.limits)) touched.limits = false; });
+  }
   $('limits-undo').addEventListener('click', () => {
+    touched.limits = false;
+    failed.limits = '';
     for (const key of Object.keys(fields)) fields[key].value = saved.limits[key];
     limitsChanged();
   });
@@ -320,7 +413,7 @@
     event.preventDefault();
     const typed = readLimits();
     if (limitsProblem(typed.daily, typed.session, typed.break)) return;
-    act(async () => { await api('/api/limits', typed); saved.limits = typed; }, 'Limits saved on your phone');
+    act(async () => { await api('/api/limits', typed); saved.limits = typed; touched.limits = false; }, 'Limits saved on your phone', 'limits');
   });
 
   // Reminder
@@ -330,27 +423,33 @@
     const text = message.value;
     const dirty = saved.message !== null && text.trim() !== saved.message;
     const empty = text.trim().length === 0;
-    $('message-count').textContent = text.length + ' of 2000';
-    $('message-problem').textContent = dirty && empty ? 'Write something, even one word.' : '';
+    setText($('message-count'), text.length + ' of 2000');
+    setText($('message-problem'), dirty && empty ? 'Write something, even one word.' : failed.message);
     $('message-save').disabled = !dirty || empty || sending || !ready();
     $('message-undo').disabled = !dirty || sending;
     const parts = text.split('\n').map((p) => p.trim()).filter(Boolean);
-    $('poster-words').replaceChildren(...parts.map((part) => el('p', '', part)));
+    const words = $('poster-words');
+    if (parts.join('\n') !== [...words.children].map((p) => p.textContent).join('\n')) words.replaceChildren(...parts.map((part) => el('p', '', part)));
     return dirty;
   }
   function showMessage(text) {
-    const untouched = saved.message === null || message.value.trim() === saved.message;
     saved.message = text;
-    if (untouched) message.value = text;
+    if (!touched.message && message.value !== text) message.value = text;
     messageChanged();
   }
-  message.addEventListener('input', messageChanged);
-  $('message-undo').addEventListener('click', () => { message.value = saved.message; messageChanged(); });
+  message.addEventListener('input', () => { touched.message = true; failed.message = ''; messageChanged(); });
+  message.addEventListener('blur', () => { if (message.value.trim() === saved.message) touched.message = false; });
+  $('message-undo').addEventListener('click', () => {
+    touched.message = false;
+    failed.message = '';
+    message.value = saved.message;
+    messageChanged();
+  });
   $('message-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const text = message.value.trim();
     if (!text) return;
-    act(async () => { await api('/api/message', { text }); saved.message = text; }, 'Reminder saved on your phone');
+    act(async () => { await api('/api/message', { text }); saved.message = text; touched.message = false; }, 'Reminder saved on your phone', 'message');
   });
 
   // Websites
@@ -360,46 +459,60 @@
     const modes = {
       filter: ['Adult websites are blocked', 'good', "Android's own Private DNS setting refuses them in nearly every browser and app, using Cloudflare for Families. GoalGuard puts the setting back if it is switched off on the phone.", 'Turn blocking off', true],
       owner: ['Chrome and Brave refuse blocked websites', 'good', 'This comes with the full lock and is changed together with it.', null, false],
-      guard: ['Blocked websites close and lock the screen', 'good', 'This uses Accessibility access on the phone, which some banking and payment apps object to. The filter does the same job without it.', 'Switch to the filter', false],
+      guard: ['Blocked websites close and lock the screen', 'good', 'This uses Accessibility access on the phone, which some banking and payment apps object to. Turning blocking on from here does the same job without it.', 'Turn blocking on from here', false],
       basic: ['Blocking is off', 'attention', "Turning it on sets Android's Private DNS to Cloudflare for Families, which refuses adult websites, and lets GoalGuard lock the screen when your time is up.", 'Turn blocking on', false],
     };
-    const [text, tone, note, action, test] = modes[phone.mode] || modes.basic;
+    let [text, tone, note, action, test] = modes[phone.mode] || modes.basic;
     filterOn = phone.mode === 'filter';
+    if (filterOn && phone.paused) {
+      [text, tone] = ['Blocking is paused on this network', 'attention'];
+      note = "The network the phone is on left it without internet while blocking was on, so GoalGuard stepped aside. It tries again every 10 minutes, and at once on any other network.";
+    }
     setStatus($('filter-status'), $('filter-text'), text, tone);
-    $('filter-note').textContent = note;
+    setText($('filter-note'), note);
     $('filter-toggle').hidden = action === null;
-    $('filter-toggle').textContent = action || '';
+    setText($('filter-toggle'), action || '');
     $('filter-test').hidden = !test;
-    if (!test) $('filter-result').textContent = '';
+    $('filter-toggle').disabled = $('filter-test').disabled = sending;
+  }
+  function filterSaid(text, wrong) {
+    $('filter-result').classList.toggle('problem', !!wrong);
+    $('filter-result').classList.toggle('supporting', !wrong);
+    $('filter-result').textContent = text;
   }
   $('filter-toggle').addEventListener('click', async () => {
-    if (filterOn && !(await confirmOff())) return;
+    if (filterOn && !(await confirm('Turn website blocking off?', 'Adult websites will open again on the phone. You can turn blocking back on here at any time.', 'Keep it on', 'Turn it off'))) return;
     const turnOn = !filterOn;
-    $('filter-result').textContent = '';
-    act(() => api('/api/filter', { on: turnOn }), turnOn ? 'Website blocking is on' : 'Website blocking is off');
+    filterSaid('');
+    act(() => api('/api/filter', { on: turnOn }), turnOn ? 'Website blocking is on' : 'Website blocking is off', (text) => filterSaid(text, true));
   });
   $('filter-test').addEventListener('click', async () => {
-    $('filter-result').textContent = 'Testing on the phone';
+    filterSaid('Testing on the phone');
     try {
-      $('filter-result').textContent = (await api('/api/filter/test', {})).result.text;
+      const result = (await api('/api/filter/test', {})).result;
+      filterSaid(result.text, result.result === 'open');
     } catch (error) {
-      $('filter-result').textContent = error.message;
+      filterSaid(error.message, true);
     }
   });
 
-  function confirmOff() {
+  // One question with two answers. The safe answer has the focus, and Escape gives it.
+  function confirm(title, text, no, yes, forGood) {
     return new Promise((resolve) => {
       const back = $('confirm');
       const previous = document.activeElement;
-      $('confirm-title').textContent = 'Turn website blocking off?';
-      $('confirm-text').textContent = 'Adult websites will open again on the phone. You can turn blocking back on here at any time.';
+      $('confirm-title').textContent = title;
+      $('confirm-text').textContent = text;
+      $('confirm-no').textContent = no;
+      $('confirm-yes').textContent = yes;
+      $('confirm-yes').classList.toggle('destructive', !!forGood);
       back.hidden = false;
       $('confirm-no').focus();
       const finish = (answer) => {
         back.hidden = true;
         document.removeEventListener('keydown', keys);
-        $('confirm-yes').onclick = $('confirm-no').onclick = null;
-        if (previous) previous.focus();
+        $('confirm-yes').onclick = $('confirm-no').onclick = back.onclick = null;
+        if (previous && document.contains(previous)) previous.focus();
         resolve(answer);
       };
       const keys = (event) => {
@@ -413,6 +526,7 @@
       document.addEventListener('keydown', keys);
       $('confirm-yes').onclick = () => finish(true);
       $('confirm-no').onclick = () => finish(false);
+      back.onclick = (event) => { if (event.target === back) finish(false); };
     });
   }
 
@@ -426,78 +540,134 @@
       1: ['Reminder only', 'The reminder covers Instagram, but nothing stops it from being closed. Turn on website blocking above for a real lock.'],
     }[level];
     [...$('level-bars').children].forEach((bar, i) => bar.classList.toggle('on', i < level));
-    $('level-name').textContent = words[0];
-    $('level-note').textContent = words[1];
+    setText($('level-name'), words[0]);
+    setText($('level-note'), words[1]);
+    // Website blocking and the screen lock are turned on from this page, so only what must be done on the phone is listed.
+    const onPhone = phone.missing.filter((name) => name !== 'WEBSITES' && name !== 'ADMIN');
+    const update = olderThan(phone.app, state.version);
     const rows = [
       ['Counting Instagram time', phone.counting ? 'On' : 'Off. Open GoalGuard on the phone and allow usage access.', !phone.counting],
       ['Watching', phone.watching ? 'Running' : 'Not running. Open GoalGuard on the phone once.', !phone.watching],
-      ['To fix on the phone', phone.missing.length ? phone.missing.map((name) => STEP_NAMES[name] || name).join(', ') + '. Open GoalGuard on the phone, then Settings, then Permissions and monitoring.' : 'Nothing. Every switch is on.', phone.missing.length > 0],
+      ['To turn on, on the phone', onPhone.length ? onPhone.map((name) => STEP_NAMES[name] || name).join(', ') + '. Open GoalGuard on the phone, then Settings, then Protection.' : 'Nothing is missing.', onPhone.length > 0],
     ];
     if (phone.error) rows.push(['Problem', phone.error, true]);
-    rows.push(['GoalGuard on the phone', 'Version ' + phone.app, false]);
+    rows.push(['GoalGuard on the phone', 'Version ' + phone.app + (update ? '. This page is ' + state.version + ', which is newer.' : ''), false]);
+    const drawing = JSON.stringify([rows, update && state.apk, sending, failed.connect]);
+    if (drawing === showProtection.drawn) return;
+    showProtection.drawn = drawing;
     $('protection-rows').replaceChildren(...rows.map(([name, value, attention]) => {
       const row = el('div');
       row.append(el('dt', '', name), el('dd', attention ? 'attention' : '', value));
       return row;
     }));
+    const holder = $('update');
+    holder.replaceChildren();
+    if (update && state.apk) {
+      const node = button('button tonal', 'Update the app on the phone', () => act(() => api('/api/install', {}, 240000), 'GoalGuard is up to date on the phone', 'connect'));
+      node.disabled = sending;
+      holder.append(node);
+    }
+    if (failed.connect) {
+      const problem = el('p', 'problem', failed.connect);
+      problem.setAttribute('role', 'alert');
+      holder.append(problem);
+    }
   }
+
+  // Taking GoalGuard off the phone again
+
+  async function askRemove() {
+    const yes = await confirm('Remove GoalGuard from this phone?',
+      'Website blocking is turned off and the app is uninstalled. The limits, the reminder and your pictures on the phone are deleted with it. You can install GoalGuard again from this page.',
+      'Keep GoalGuard', 'Remove it', true);
+    if (!yes) return;
+    // While the phone is still being connected, a problem is shown in that step; otherwise beside the button.
+    act(() => api('/api/remove', {}, 120000), 'GoalGuard is off the phone', ready() ? 'remove' : 'connect');
+  }
+  $('remove').addEventListener('click', askRemove);
 
   // Putting it together
 
   const ready = () => !lost && state !== null && state.stage === 'ready';
 
-  async function act(work, done) {
+  // [where] says where a failure is shown and stays: one of the names in [failed], or a function that shows it.
+  async function act(work, done, where) {
     if (sending) return;
     sending = true;
-    limitsChanged();
-    messageChanged();
+    if (typeof where === 'string') failed[where] = '';
+    render();
     try {
       await work();
       if (done) toast(done);
     } catch (error) {
-      toast(error.message);
+      if (typeof where === 'function') where(error.message);
+      else if (where) failed[where] = error.message;
+      else toast(error.message);
     }
     sending = false;
-    await refresh();
+    await refreshAfterChange();
+    render();
   }
 
   function render() {
     const pill = $('pill');
     if (state === null && !lost) return;
     const isReady = ready();
+    const notices = {
+      stopped: 'GoalGuard Control has stopped on this computer. Start it again, then reload this page.',
+      restarted: 'GoalGuard Control was started again since this page was opened. Reload the page to carry on.',
+      broken: lostWhy,
+    };
     $('stopped').hidden = !lost;
-    $('connect').hidden = isReady || lost;
+    if (lost) setText($('stopped-text'), notices[lost]);
+    $('connect').hidden = isReady || !!lost;
     $('mirror').hidden = !isReady;
     $('controls').classList.toggle('locked', !isReady);
     for (const set of document.querySelectorAll('.controls fieldset')) set.disabled = !isReady;
 
     if (lost) {
-      setStatus(pill, $('pill-text'), 'GoalGuard Control has stopped', 'attention');
+      setStatus(pill, $('pill-text'), lost === 'restarted' ? 'Reload this page' : lost === 'stopped' ? 'GoalGuard Control has stopped' : 'Something went wrong', 'attention');
       return;
     }
-    $('foot-version').textContent = 'GoalGuard Control ' + state.version + (state.demo ? ' · demo, no phone is being changed' : '');
+    setText($('foot-version'), 'GoalGuard Control ' + state.version + (state.demo ? ' · demo, no phone is being changed' : ''));
     if (!isReady) {
-      const waiting = { no_adb: 'Phone tools are missing', no_phone: 'Looking for your phone', unauthorized: 'Waiting for you to tap Allow', offline: 'The phone is not answering', choose: 'Choose your phone', not_installed: "GoalGuard isn't on this phone", no_answer: 'GoalGuard did not answer', old_app: 'GoalGuard needs an update' };
+      const waiting = {
+        no_adb: 'Phone tools are missing', adb_failed: 'Phone tools are not working', no_phone: 'Looking for your phone',
+        unauthorized: 'Waiting for you to tap Allow', no_permission: 'This computer may not use the phone yet', offline: 'The phone is not answering',
+        choose: 'Choose your phone', not_installed: "GoalGuard isn't on this phone", no_answer: 'GoalGuard did not answer', old_app: 'GoalGuard needs an update',
+      };
       setStatus(pill, $('pill-text'), waiting[state.stage] || 'Looking for your phone', state.stage === 'no_phone' ? '' : 'attention');
       steps();
       limitsChanged();
       messageChanged();
       return;
     }
+    drawnSteps = '';
     const phone = state.phone;
     const device = state.devices.find((d) => d.serial === state.serial);
     setStatus(pill, $('pill-text'), ((device && device.model) || 'Phone') + ' · connected', 'good');
-    $('reset-hour').textContent = resetClock(phone.resetHour);
+    setText($('reset-hour'), resetClock(phone.resetHour));
     mirror();
     showLimits({ daily: phone.daily, session: phone.session, break: phone.break });
     showMessage(phone.message);
     showFilter(phone);
     showProtection(phone);
+    $('remove').disabled = sending;
+    $('remove').hidden = phone.mode === 'owner';
+    setText($('remove-note'), phone.mode === 'owner'
+      ? 'GoalGuard manages this phone (full lock). That is undone in a terminal with goalguard.ps1 release, and GoalGuard can be removed after it.'
+      : 'Turns website blocking off, takes back GoalGuard\'s permission to lock the screen, and uninstalls the app. Nothing of GoalGuard stays on the phone.');
+    setText($('remove-problem'), failed.remove);
   }
 
+  $('reload').addEventListener('click', () => location.reload());
+
   // Asks every three seconds while the page is in view, and moves the clock every second in between.
-  setInterval(() => { if (!document.hidden) refresh(); }, 3000);
+  async function keepAsking() {
+    if (!document.hidden) await refresh();
+    setTimeout(keepAsking, 3000);
+  }
   setInterval(() => { if (!document.hidden && ready()) mirror(); }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  refresh();
+  keepAsking();
 })();
