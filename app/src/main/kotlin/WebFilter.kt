@@ -8,6 +8,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Handler
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 
@@ -15,73 +16,71 @@ import android.util.Log
  * Blocks adult websites with Android's own Private DNS setting instead of Accessibility access. The laptop turns it on and
  * grants the permission for it. GoalGuard itself still has no internet access.
  *
- * Some networks block private DNS, which would leave the phone without internet. There the filter steps aside and tries again later.
+ * Some networks block private DNS, which would leave the phone without internet. There blocking steps aside and comes
+ * back by itself; [FilterFallback] decides when. Everything here runs on [handler]'s thread.
  */
 class WebFilter(private val context: Context, private val handler: Handler) {
     private val store = Store(context)
     private val network = context.getSystemService(ConnectivityManager::class.java)
+    private val fallback = FilterFallback()
     private var current: Network? = null
     private var validated = false
-    private var relaxed = false
 
     private val setting = object : ContentObserver(handler) {
-        override fun onChange(selfChange: Boolean) = keep()
+        override fun onChange(selfChange: Boolean) {
+            if (store.filterHost != null) fallback.turnedOn(SystemClock.uptimeMillis())
+            keep()
+        }
     }
 
     private val connection = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) {
             val works = c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             if (n == current && works == validated) return
-            if (n != current) relaxed = false
+            if (n != current) fallback.reset()
             current = n
             validated = works
+            fallback.verdict(works, SystemClock.uptimeMillis())
             keep()
-            handler.removeCallbacks(stepAside)
-            if (!works) handler.postDelayed(stepAside, PATIENCE_MS)
         }
 
         override fun onLost(n: Network) {
             if (n != current) return
             current = null
             validated = false
-            relaxed = false
-            handler.removeCallbacks(stepAside)
+            fallback.reset()
             keep()
         }
     }
 
-    /** No working internet for a while: the filter may be the reason. */
-    private val stepAside: Runnable = Runnable {
-        if (validated || current == null || store.filterHost == null) return@Runnable
-        Log.w("GoalGuard", "No internet with the website filter, so it steps aside")
-        relaxed = true
+    /** The moment [FilterFallback] asked for: blocking steps aside, or gets another try. */
+    private val due = Runnable {
+        val aside = fallback.relaxed
+        fallback.due(SystemClock.uptimeMillis(), wanted = store.filterHost != null)
+        if (fallback.relaxed && !aside) Log.w("GoalGuard", "No internet with website blocking on, so it steps aside")
+        if (aside && !fallback.relaxed) Log.i("GoalGuard", "Website blocking is tried again on this network")
         keep()
-        handler.removeCallbacks(retry)
-        handler.postDelayed(retry, RETRY_MS)
-    }
-
-    private val retry: Runnable = Runnable {
-        relaxed = false
-        keep()
-        // The network is checked again with the filter on. If that fails, stepAside follows.
-        if (!validated) handler.postDelayed(stepAside, PATIENCE_MS)
     }
 
     fun start() {
         for (key in listOf(MODE, HOST)) context.contentResolver.registerContentObserver(Settings.Global.getUriFor(key), false, setting)
         network.registerDefaultNetworkCallback(connection, handler)
-        keep()
+        handler.post { keep() }
     }
 
     fun stop() {
         context.contentResolver.unregisterContentObserver(setting)
         network.unregisterNetworkCallback(connection)
-        for (task in listOf(stepAside, retry)) handler.removeCallbacks(task)
+        handler.removeCallbacks(due)
     }
 
+    /** Writes the setting as it should be now, and sets the timer for the next change. */
     private fun keep() {
+        handler.removeCallbacks(due)
+        // The same clock as the fallback's: it stands still while the phone sleeps.
+        fallback.at?.let { handler.postAtTime(due, it) }
         val host = store.filterHost ?: return
-        if (relaxed) write(context, OPPORTUNISTIC, host) else write(context, STRICT, host)
+        write(context, if (fallback.relaxed) OPPORTUNISTIC else STRICT, host)
     }
 
     companion object {
@@ -91,8 +90,6 @@ class WebFilter(private val context: Context, private val handler: Handler) {
         private const val HOST = "private_dns_specifier"
         private const val STRICT = "hostname"
         private const val OPPORTUNISTIC = "opportunistic"
-        private const val PATIENCE_MS = 20_000L
-        private const val RETRY_MS = 10 * MINUTE_MS
 
         /** The laptop turned blocking on. It can still be paused on the network the phone is on right now. */
         fun isWanted(context: Context): Boolean = Store(context).filterHost != null
@@ -138,8 +135,8 @@ class WebFilter(private val context: Context, private val handler: Handler) {
             if (read(context, MODE) != mode) Settings.Global.putString(context.contentResolver, MODE, mode)
             Unit
         } catch (e: RuntimeException) {
-            // Without the permission, or on a phone whose settings refuse the value. The filter stays as it was.
-            Log.e("GoalGuard", "The website filter could not be set", e)
+            // Without the permission, or on a phone whose settings refuse the value. Blocking stays as it was.
+            Log.e("GoalGuard", "Website blocking could not be set", e)
             Unit
         }
     }

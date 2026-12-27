@@ -32,6 +32,9 @@ fun showReminder(context: Context, website: Boolean) {
     }
 }
 
+/** Takes that notification away again. It named a time, and is wrong once the time has passed. */
+fun clearReminder(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(2)
+
 fun notifyGuardOff(context: Context) = notifyAlert(
     context, 3, "Website blocking stopped", "Your phone switched off GoalGuard's Accessibility access. Tap to turn it back on. If its switch already looks on, switch it off and on again.",
     PendingIntent.getActivity(context, 2, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),

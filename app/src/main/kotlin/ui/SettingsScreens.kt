@@ -109,6 +109,8 @@ fun ReminderScreen(
     // Words that were typed but not saved are never thrown away without asking.
     var leaving by rememberSaveable { mutableStateOf(false) }
     BackHandler(changed) { leaving = true }
+    // Leaving the page ends the voice, and with it a note such as "your phone is on silent".
+    DisposableEffect(Unit) { onDispose { onStop() } }
     if (leaving) AlertDialog(
         onDismissRequest = { leaving = false },
         title = { Text("Save your reminder?") },

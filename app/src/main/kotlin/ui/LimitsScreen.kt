@@ -30,7 +30,7 @@ fun LimitsScreen(state: AppState?, onOpen: (String) -> Unit) = Page {
             formatDuration(limits.sessionMs), "at a time",
             when (state?.lockLevel) {
                 3 -> "Then Instagram can't be opened until the break is over."
-                1 -> "Then your reminder covers Instagram."
+                1 -> if (SetupStep.OVERLAY in state.missing) "Then a notification shows your reminder." else "Then your reminder covers Instagram."
                 else -> "Then your screen locks and your reminder is waiting."
             },
         )

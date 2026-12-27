@@ -33,6 +33,18 @@ class RulesTest {
         assertTrue(DomainRules.isBlockedAddress("https://www.instagram.com/reels/"))
     }
 
+    @Test fun `only a scheme at the start of an address is a scheme`() {
+        // An address can carry "://" further on, and the host is still the one in front.
+        for (a in listOf("instagram.com/?x=://example.org", "pornhub.com/view?next=https://example.org/", "https://www.instagram.com/#://a.b", "HTTPS://Instagram.com/")) {
+            assertTrue(a, DomainRules.isBlockedAddress(a))
+        }
+        for (a in listOf("example.com/?next=https://instagram.com/", "https://example.org/share?u=http://pornhub.com", "example.com/#://instagram.com")) {
+            assertFalse(a, DomainRules.isBlockedAddress(a))
+        }
+        assertEquals("example.com", DomainRules.hostOf("example.com/a?b=c://d.e"))
+        assertEquals("a.b", DomainRules.hostOf("view-source+x.y-z://a.b/c"))
+    }
+
     private val limits = Limits()
 
     @Test fun `defaults are one hour a day and five minutes at a time`() {
@@ -150,13 +162,17 @@ class RulesTest {
         fun rest(inUse: Boolean = false, blocked: Boolean = false, left: Long = 5 * min, screenOn: Boolean = true, woken: Boolean = true) =
             LimitPolicy.restMs(inUse, blocked, left, screenOn, woken)
         assertEquals(min, rest())
-        assertEquals(5 * min, rest(screenOn = false))
+        assertEquals("with the screen off it waits for the screen", 60 * min, rest(screenOn = false))
+        assertEquals(60 * min, rest(inUse = true, blocked = true, screenOn = false))
         assertEquals(10_000, rest(inUse = true))
         assertEquals(1_250, rest(inUse = true, left = 1_200))
         assertEquals(200, rest(inUse = true, left = -5_000))
         assertEquals(1_000, rest(inUse = true, blocked = true))
         assertEquals(15_000, rest(woken = false))
         assertEquals(3_000, rest(woken = false, blocked = true))
+        assertEquals(4_000, rest(woken = false, left = 4_000))
+        assertEquals("a second left is not looked at every second", 3_000, rest(woken = false, left = 1_000))
+        assertEquals(3_000, rest(woken = false, left = -5_000))
     }
 
     @Test fun `as the phone's manager it rests longer but never past the limit`() {
@@ -164,7 +180,7 @@ class RulesTest {
             LimitPolicy.restMs(inUse, blocked, left, screenOn = true, woken = false, suspends = true)
         assertEquals(15_000, rest())
         assertEquals(4_000, rest(left = 4_000))
-        assertEquals(1_000, rest(left = 0))
+        assertEquals(3_000, rest(left = 0))
         assertEquals(min, rest(blocked = true))
         assertEquals(1_250, rest(inUse = true, left = 1_200))
     }
@@ -309,7 +325,7 @@ class RulesTest {
         assertEquals("Time for a break", title)
         assertTrue(detail, detail!!.startsWith("Instagram opens again at ") && detail.endsWith("."))
         assertEquals("Instagram is finished for today" to "It opens again at 3 AM.", warningWords(website = false, Block.DAY, 0))
-        assertEquals("a preview reads like the day's end", "Instagram is finished for today", warningWords(website = false, Block.NONE, 0).first)
+        assertEquals("a block that ended while the warning opened", "Instagram is finished for today", warningWords(website = false, Block.NONE, 0).first)
     }
 
     @Test fun `a reminder keeps its paragraphs and drops empty lines`() {

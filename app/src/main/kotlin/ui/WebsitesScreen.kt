@@ -25,7 +25,7 @@ fun WebsitesScreen(
         Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
             if (on && state.filterPaused && !state.fullLock) {
                 StatusLine("Blocking is paused on this network", Tone.ATTENTION)
-                Supporting("This network left your phone without internet while blocking was on, so GoalGuard stepped aside. It tries again every 10 minutes, and at once on any other network.")
+                Supporting("This network left your phone without internet while blocking was on, so GoalGuard stepped aside. It tries again by itself, and at once on any other network.")
             } else if (on) {
                 StatusLine("Blocking is on", Tone.GOOD)
                 if (state.fullLock) {

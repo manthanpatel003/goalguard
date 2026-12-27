@@ -55,9 +55,12 @@ object DomainRules {
     fun hostOf(address: String): String? {
         val text = address.trim()
         if (text.isEmpty() || text.any { it.isWhitespace() }) return null
-        val authority = text.substringAfter("://").takeWhile { it !in "/?#" }
+        // Only a scheme at the very start is one. A "://" further on belongs to the page's own address.
+        val authority = text.replaceFirst(SCHEME, "").takeWhile { it !in "/?#" }
         return authority.substringAfterLast('@').substringBefore(':').takeIf { '.' in it }
     }
+
+    private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
 
     private fun matches(host: String, domains: List<String>): Boolean {
         val h = host.trim().trimEnd('.').lowercase()
@@ -177,21 +180,113 @@ object LimitPolicy {
     }
 
     /**
-     * How long the monitor may rest. With [woken] true Android reports when Instagram opens, so nothing has to be polled
-     * while it is closed. With [suspends] true a blocked Instagram can't open. An open one may be noticed a little late,
-     * because its time is counted from the real start. In use, the next check falls on the moment the time runs out.
+     * How long the monitor may rest. With the screen off there is nothing to watch: the monitor looks again the moment it
+     * comes on, and the long rest here is only a safety net. With [woken] true Android reports when Instagram opens, so
+     * nothing has to be polled while it is closed. With [suspends] true a blocked Instagram can't open. An open one may be
+     * noticed a little late, because its time is counted from the real start. In use, the next check falls on the moment
+     * the time runs out.
      */
     fun restMs(inUse: Boolean, blocked: Boolean, leftMs: Long, screenOn: Boolean, woken: Boolean, suspends: Boolean = false): Long = when {
-        !screenOn -> 5 * MINUTE_MS
+        !screenOn -> 60 * MINUTE_MS
         inUse && blocked -> 1_000
         inUse -> (leftMs + 50).coerceIn(200, 10_000)
         woken || suspends && blocked -> MINUTE_MS
         blocked -> 3_000
-        else -> leftMs.coerceIn(1_000, 15_000)
+        // Never faster than while blocked: a session left with a second to spare would otherwise be polled every second.
+        else -> leftMs.coerceIn(3_000, 15_000)
     }
 
     /** A saved break only counts while it could really be running, so a changed clock can't lock Instagram for long. */
     fun isOnBreak(breakUntil: Long, now: Long, limits: Limits): Boolean = breakUntil - now in 1..limits.breakMs
+}
+
+/**
+ * When website blocking steps aside on a network, and when it comes back.
+ *
+ * Some networks refuse private DNS, and there the phone has no internet for as long as blocking is on. GoalGuard has no
+ * internet access to find out with, so it goes by what Android reports. A network without internet for [PATIENCE_MS] gets
+ * blocking out of its way. If the internet then returns, blocking is put back within seconds, because most often the
+ * cause was something else: a sign-in page, a weak signal. Only a network that works without blocking and stops working
+ * right after it returns is taken to refuse it, and is tried again less and less often.
+ *
+ * All times are milliseconds on a clock that stands still while the phone sleeps, like the monitor's own timer.
+ */
+class FilterFallback {
+    /** Blocking has stepped aside on this network. */
+    var relaxed = false
+        private set
+
+    /** When [due] wants to be called, or null while there is nothing to wait for. */
+    var at: Long? = null
+        private set
+
+    private var works = false
+    private var refused = 0
+    private var backAt: Long? = null
+
+    /** Another network, or none. Nothing is known about it yet. */
+    fun reset() {
+        relaxed = false
+        at = null
+        works = false
+        refused = 0
+        backAt = null
+    }
+
+    /** Android changed its mind on whether this network has internet. */
+    fun verdict(works: Boolean, now: Long) {
+        this.works = works
+        at = when {
+            // Stepped aside and the internet is back. Unless this network is known to refuse blocking, it returns now.
+            relaxed -> if (works && refused == 0) minOf(at ?: Long.MAX_VALUE, now + SOON_MS) else at
+            works -> null
+            // Internet lost right after blocking came back is almost certainly its doing, so the wait is short.
+            else -> now + if (justBack(now)) SHORT_PATIENCE_MS else PATIENCE_MS
+        }
+    }
+
+    /** The time in [at] has come. With [wanted] false the owner has blocking turned off, and nothing steps aside. */
+    fun due(now: Long, wanted: Boolean) {
+        when {
+            !wanted -> {
+                relaxed = false
+                at = null
+                backAt = null
+            }
+            relaxed -> {
+                // Blocking gets another try. If the internet is there now, losing it soon after will be its doing.
+                relaxed = false
+                backAt = if (works) now else null
+                at = if (works) null else now + PATIENCE_MS
+            }
+            works -> at = null
+            else -> {
+                // After a long stretch of working, this network has shown that it accepts blocking.
+                if (backAt != null) refused = if (justBack(now)) refused + 1 else 0
+                relaxed = true
+                backAt = null
+                at = now + (RETRY_MS shl (refused - 1).coerceIn(0, 3)).coerceAtMost(MAX_RETRY_MS)
+            }
+        }
+    }
+
+    /** The owner turned blocking on, or a setting changed. A network that is already without internet starts its wait. */
+    fun turnedOn(now: Long) {
+        if (!relaxed && !works && at == null) at = now + PATIENCE_MS
+    }
+
+    private fun justBack(now: Long) = backAt?.let { now - it < HELD_MS } == true
+
+    companion object {
+        const val PATIENCE_MS = 20_000L
+        const val SHORT_PATIENCE_MS = 8_000L
+        const val SOON_MS = 5_000L
+        const val RETRY_MS = 10 * MINUTE_MS
+        const val MAX_RETRY_MS = 60 * MINUTE_MS
+
+        /** Blocking that has run this long on a network without the internet failing is accepted there. */
+        const val HELD_MS = 5 * MINUTE_MS
+    }
 }
 
 /** Joins two records of the same day, counting overlapping time once. Only what lies between [from] and [to] counts. */

@@ -12,7 +12,10 @@ import java.time.LocalDate
 /** [usedMs] is null when Android no longer has records for that day. */
 data class DayUsage(val date: LocalDate, val usedMs: Long?)
 
-/** [day] is the day this time belongs to, which matters for a reading taken right at the reset. */
+/**
+ * [day] is the day this time belongs to, which matters for a reading taken right at the reset. [usedMs] counts that day
+ * only. [spans] also hold the hours before it, because a session that began before the day did is still one session.
+ */
 data class Usage(
     val usedMs: Long = 0, val inForeground: Boolean = false, val spans: List<LongRange> = emptyList(), val day: LocalDate = goalDay(),
 )
@@ -42,7 +45,7 @@ class UsageReader(context: Context) {
         // Periodic full rebuild picks up any event that Android delivered late.
         if (start != dayStart || now < lastEvent || now - rebuiltAt !in 0..REBUILD_MS) {
             dayStart = start
-            tracker = ForegroundTracker(start)
+            tracker = ForegroundTracker(start - LOOKBACK_MS)
             lastEvent = start - LOOKBACK_MS
             rebuiltAt = now
             home = findHome()
@@ -55,14 +58,16 @@ class UsageReader(context: Context) {
             toAppEvent(e)?.let(tracker::add)
         }
         val saved = store.spans
-        val spans = mergeSpans(tracker.spans(now), saved, start, now)
+        val seen = tracker.spans(now)
+        val spans = mergeSpans(seen, saved, start, now)
         // While Instagram is open the time grows with every look. Storage is written twice a minute at most, and at once
         // when Instagram closes, so a sudden switch-off loses half a minute and the battery is spared.
         if (spans != saved && (!tracker.inForeground || now - savedAt !in 0..SAVE_EVERY_MS)) {
             store.spans = spans
             savedAt = now
         }
-        return Usage(spans.sumOf { it.last - it.first }, tracker.inForeground, spans, day)
+        // Instagram opened at 2:56 and still open at 3:00 is four minutes into a session, not at its start.
+        return Usage(spans.sumOf { it.last - it.first }, tracker.inForeground, mergeSpans(seen, saved, start - LOOKBACK_MS, now), day)
     }
 
     /** The last seven days, oldest first, worked out from Android's own records. Nothing is saved. */

@@ -58,8 +58,10 @@ class LaptopReceiver : BroadcastReceiver() {
             "com.goalguard.app.FILTER_ON" -> {
                 val host = intent.getStringExtra("host") ?: WebFilter.DEFAULT_HOST
                 WebFilter.turnOn(context, host)?.let { "error: $it" } ?: run {
+                    // The ordinary service takes over the counting. It starts while the Accessibility access is still
+                    // there, because once that is gone Android may refuse a start from the background.
+                    MonitorService.start(context, takeOver = GuardService.running)
                     GuardService.retire(context)
-                    MonitorService.start(context)
                     store.noteLaptopChange("Website blocking turned on", now)
                     "filter=$host"
                 }
@@ -70,10 +72,14 @@ class LaptopReceiver : BroadcastReceiver() {
             }
             "com.goalguard.app.RELEASE" -> {
                 val managed = Enforcer.isDeviceOwner(context)
+                // Android stops the manager's own service with the role, so the ordinary one takes over the counting. It
+                // starts while GoalGuard still manages the phone: afterwards Android may refuse a start from the background.
+                if (managed) MonitorService.start(context, takeOver = true)
                 Enforcer.release(context).also {
-                    if (managed) store.noteLaptopChange("Full lock removed", now)
-                    // Android stops the manager's own service with the role, so the ordinary one takes over the counting.
-                    if (managed && !Enforcer.isDeviceOwner(context)) MonitorService.start(context)
+                    val released = managed && !Enforcer.isDeviceOwner(context)
+                    if (released) store.noteLaptopChange("Full lock removed", now)
+                    // Not released after all, so the manager's service goes on counting and the ordinary one leaves.
+                    if (managed && !released) MonitorService.retire(context)
                 }
             }
             else -> "error: unknown command"

@@ -19,6 +19,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 private const val TAG = "GoalGuard"
 private const val CHANNEL_STATUS = "status"
@@ -37,6 +38,7 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
     private val filter = WebFilter(context, handler)
     private var lastIntervention = 0L
     private var wokenAt = -WAKE_GAP_MS
+    private var wasBlocked = false
 
     /** True while Instagram is being timed, so further events need no work. */
     @Volatile private var timing = false
@@ -90,6 +92,9 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
             val limits = store.limits
             val left = minOf(limits.sessionMs - LimitPolicy.session(usage.spans, now, limits).usedMs, limits.dailyMs - usage.usedMs)
             if (!usage.inForeground) Widgets.refresh(context, access, usage.usedMs)
+            // Where the reminder may not open over Instagram, a notification said when Instagram returns. That time has come.
+            if (wasBlocked && block == Block.NONE) clearReminder(context)
+            wasBlocked = block != Block.NONE
             // Without usage access nothing is counted, and outside the full lock that ends the limit. The owner is told once.
             if (access != store.counting) {
                 if (access) clearNotCounting(context) else notifyNotCounting(context, shut = suspends)
@@ -148,6 +153,24 @@ class MonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannels(this)
+        goForeground()
+        monitor = Monitor(this, woken = false).also { it.start() }
+        main.postDelayed(::warnIfGuardDied, 20_000)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        scheduleReset(this)
+        if (!takingOver && (GuardService.running || Enforcer.isDeviceOwner(this))) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // Once more on every start. A notification posted before notifications were allowed never shows, and a start
+        // that Android refused in the background succeeds as soon as GoalGuard is opened.
+        goForeground()
+        return START_STICKY
+    }
+
+    private fun goForeground() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val status = Notification.Builder(this, CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_shield)
@@ -164,19 +187,8 @@ class MonitorService : Service() {
             // Android can refuse this when it restarts the service by itself. The count goes on for as long as the
             // phone lets it, and the owner is told, because without the notification it may be closed at any time.
             Log.e(TAG, "Android refused to keep the monitor in front", e)
-            notifyStopped(this)
+            if (!inForeground) notifyStopped(this)
         }
-        monitor = Monitor(this, woken = false).also { it.start() }
-        main.postDelayed(::warnIfGuardDied, 20_000)
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        scheduleReset(this)
-        if (GuardService.running || Enforcer.isDeviceOwner(this)) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        return START_STICKY
     }
 
     override fun onDestroy() {
@@ -200,23 +212,33 @@ class MonitorService : Service() {
             ),
         )
 
-        fun start(context: Context) {
-            if (GuardService.running || Enforcer.isDeviceOwner(context)) return // Android keeps those running itself.
+        /**
+         * With [takeOver] true the guard or the phone's manager is handing the counting over. The service then starts
+         * while they still run, because once they are gone Android may refuse a start from the background.
+         */
+        fun start(context: Context, takeOver: Boolean = false) {
+            if (takeOver) takingOver = true
+            if (!takingOver && (GuardService.running || Enforcer.isDeviceOwner(context))) return // Android keeps those running itself.
             try {
                 context.startForegroundService(Intent(context, MonitorService::class.java))
             } catch (e: RuntimeException) {
                 // Not allowed from the background. If the monitor was closed, only opening GoalGuard brings it back.
+                // A phone that was set up from the laptop never went through the app's own setup, and is told as well.
                 Log.w(TAG, "Android refused a background start", e)
-                if (!inForeground && Store(context).onboarded) notifyStopped(context)
+                if (!inForeground && (Store(context).onboarded || hasUsageAccess(context))) notifyStopped(context)
             }
         }
 
         /** Only stops a service that already showed its notification; one still starting leaves by itself in onStartCommand. */
         fun retire(context: Context) {
+            takingOver = false
             if (inForeground) context.stopService(Intent(context, MonitorService::class.java))
         }
 
         @Volatile private var inForeground = false
+
+        /** Set by a hand-over, so the service may run beside the guard or the manager until they are gone. */
+        @Volatile private var takingOver = false
 
         fun scheduleReset(context: Context) {
             val pending = PendingIntent.getBroadcast(
@@ -231,10 +253,23 @@ class MonitorService : Service() {
 }
 
 /** Re-checks today's rules now. Runs without the service, so a reset never depends on it. */
-private fun refresh(context: Context) {
-    Enforcer.apply(context, if (hasUsageAccess(context)) UsageReader(context).read() else Usage())
+private fun BroadcastReceiver.refresh(context: Context) {
+    val access = hasUsageAccess(context)
+    val usage = if (access) UsageReader(context).read() else Usage()
+    Enforcer.apply(context, usage)
     MonitorService.scheduleReset(context)
     MonitorService.start(context)
+    // The widgets show the new day now, and not only when the monitor next looks. A week of records takes a moment to read.
+    val pending = goAsync()
+    thread {
+        try {
+            Widgets.refresh(context.applicationContext, access, usage.usedMs)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "The widgets could not be redrawn", e)
+        } finally {
+            pending.finish()
+        }
+    }
 }
 
 class ResetReceiver : BroadcastReceiver() {
