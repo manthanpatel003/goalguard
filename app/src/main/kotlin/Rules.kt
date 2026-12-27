@@ -206,8 +206,10 @@ object LimitPolicy {
  *
  * Some networks refuse private DNS, and there the phone has no internet for as long as blocking is on. GoalGuard has no
  * internet access to find out with, so it goes by what Android reports. A network without internet for [PATIENCE_MS] gets
- * blocking out of its way. If the internet then returns, blocking is put back within seconds, because most often the
- * cause was something else: a sign-in page, a weak signal. A network is taken to refuse blocking only on two signs
+ * blocking out of its way. If the internet then returns, blocking is put back soon, because most often the cause was
+ * something else: a sign-in page, a weak signal, a blocking service that could not be reached for a moment. Soon is
+ * seconds after the internet is back, but not within [SETTLE_MS] of its going: for that long Android does not look at
+ * the blocking service again, and a try would fail on any network. A network is taken to refuse blocking only on two signs
  * together: the internet goes within seconds of blocking returning, and is back right after it steps aside again. Such
  * a network is tried again less and less often.
  *
@@ -229,6 +231,9 @@ class FilterFallback {
         var at: Long? = null
         var works = false
 
+        /** This connection has had internet at some time. Until then it may simply be too new to have shown it. */
+        var met = false
+
         /** How many times in a row it has refused blocking. */
         var refused = 0
 
@@ -246,6 +251,9 @@ class FilterFallback {
 
         /** When blocking stepped aside under suspicion. The internet coming back fast then proves the refusal. */
         var suspectAt: Long? = null
+
+        /** When the internet was last found gone here with blocking on. See [SETTLE_MS]. */
+        var goneAt: Long? = null
     }
 
     private var id: Any? = null
@@ -286,7 +294,10 @@ class FilterFallback {
                     // here too short a time to know, and gets its try when the phone is back.
                     id != null && works && rank > this.rank -> relax(now, suspect = false)
                     // Left right after blocking came back on here. That counts like being told that the internet is gone.
-                    else -> stepAside(now)
+                    else -> {
+                        if (!net.lost) net.goneAt = now
+                        stepAside(now)
+                    }
                 }
             }
             if (net.relaxed) aside[old] = net
@@ -316,6 +327,7 @@ class FilterFallback {
 
     private fun verdict(works: Boolean, now: Long) {
         net.works = works
+        if (works) net.met = true
         when {
             net.relaxed -> if (works) {
                 val suspectAt = net.suspectAt
@@ -326,8 +338,10 @@ class FilterFallback {
                     net.early = 0
                     net.at = suspectAt + retryMs(net.refused)
                 } else if (net.refused == 0) {
-                    // Nothing is proven against this network, so blocking returns now.
-                    net.at = minOf(net.at ?: Long.MAX_VALUE, now + SOON_MS)
+                    // Nothing is proven against this network, so blocking returns soon. Not before Android looks at
+                    // the blocking service again, or the try would fail whatever the network is like.
+                    val settled = net.goneAt?.let { it + SETTLE_MS } ?: now
+                    net.at = minOf(net.at ?: Long.MAX_VALUE, maxOf(now + SOON_MS, settled))
                 }
             }
             works -> {
@@ -339,6 +353,7 @@ class FilterFallback {
             net.lost && net.at != null -> Unit
             else -> {
                 net.lost = true
+                net.goneAt = now
                 // Internet lost within seconds of blocking coming back is almost certainly its doing, so the wait is short.
                 net.at = now + if (justBack(now, PROMPT_MS)) SHORT_PATIENCE_MS else PATIENCE_MS
             }
@@ -355,6 +370,7 @@ class FilterFallback {
                 net.relaxed = false
                 net.suspectAt = null
                 net.lost = !net.works
+                if (!net.works) net.goneAt = now
                 net.backAt = if (net.works) now else null
                 net.at = if (net.works) null else now + PATIENCE_MS
                 onAt = now
@@ -368,39 +384,51 @@ class FilterFallback {
     fun turnedOn(now: Long) {
         if (id == null || net.relaxed || net.works || net.at != null) return
         net.lost = true
+        net.goneAt = now
         net.at = now + PATIENCE_MS
     }
 
     /** Blocking was turned off, or another service was chosen for it. What was learned no longer applies. */
     fun forget() {
-        val works = net.works
-        net = Net().also { it.works = works }
+        val old = net
+        net = Net().also {
+            it.works = old.works
+            it.met = old.met
+        }
         aside.clear()
     }
 
     /**
      * The screen is off: it went off just now, or Android reported on the network while it was off. A wait for the
-     * internet ends at once. A try too young to have shown anything is put off: until the next try on a network that
+     * internet ends at once, or after [GRACE_MS] on a connection so new that it has not had internet yet: most of
+     * those have it a second later, and blocking then simply stays on. A try too young to have shown anything is put
+     * off: until the next try on a network that
      * has refused blocking before, until the screen is on again on any other. And a try that has held is settled, so
-     * that nothing that happens while the phone sleeps is held against the network. On this clock the internet going
+     * that nothing that happens while the phone sleeps is held against a network. On this clock the internet going
      * an hour into the phone's sleep could not be told from the internet going seconds after blocking returned.
      */
     fun screenOff(now: Long) {
-        if (id == null || net.relaxed) return
+        if (id == null) return
         val backAt = net.backAt
         when {
-            net.at != null -> stepAside(now)
+            net.relaxed -> Unit
+            net.at != null -> {
+                val graceEnds = net.goneAt?.takeUnless { net.met }?.let { it + GRACE_MS }
+                if (graceEnds == null || graceEnds <= now) stepAside(now) else net.at = minOf(net.at ?: graceEnds, graceEnds)
+            }
             backAt == null -> Unit
             now - backAt < STALE_MS -> {
                 net.relaxed = true
                 net.backAt = null
                 net.lost = false
-                net.suspectAt = null
                 net.at = now + if (net.refused > 0) retryMs(net.refused) else 0
             }
             // Blocking has been on here for a while and the internet never went: this network works with it.
             net.works -> accepted()
         }
+        // How soon the internet comes back cannot be told either while the phone sleeps, so that sign is given up.
+        net.suspectAt = null
+        aside.values.forEach { it.suspectAt = null }
     }
 
     private fun stepAside(now: Long) {
@@ -444,8 +472,18 @@ class FilterFallback {
         const val PATIENCE_MS = 20_000L
         const val SHORT_PATIENCE_MS = 8_000L
         const val SOON_MS = 5_000L
+
+        /**
+         * For a minute after it could not reach the blocking service, Android does not look at it again. Measured on
+         * Android 16: blocking set again 26 seconds after one failed look cost the internet again, on a network with
+         * nothing wrong with it. Set 66 seconds after, it held.
+         */
+        const val SETTLE_MS = 65_000L
         const val RETRY_MS = 10 * MINUTE_MS
         const val MAX_RETRY_MS = 60 * MINUTE_MS
+
+        /** With the screen off, how long a new connection gets to show that it has internet. Measured: 1 to 2 seconds. */
+        const val GRACE_MS = 4_000L
 
         /** The internet going this soon after blocking came back is taken to be its doing. Measured: 4 to 5 seconds. */
         const val PROMPT_MS = 30_000L
