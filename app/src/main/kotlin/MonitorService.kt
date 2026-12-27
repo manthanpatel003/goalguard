@@ -46,23 +46,27 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
 
     private val look = Runnable { tick() }
 
-    private val screenOn = object : BroadcastReceiver() {
+    private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            check()
-            handler.post(filter::screenOn)
+            if (i.action == Intent.ACTION_SCREEN_OFF) {
+                handler.post(filter::screenOff)
+            } else {
+                check()
+                handler.post(filter::screenOn)
+            }
         }
     }
 
     fun start() {
         running.incrementAndGet()
-        context.registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON))
+        context.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
         filter.start()
         check()
     }
 
     fun stop() {
         running.decrementAndGet()
-        context.unregisterReceiver(screenOn)
+        context.unregisterReceiver(screen)
         filter.stop()
         thread.quit()
     }

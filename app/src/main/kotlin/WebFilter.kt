@@ -56,6 +56,7 @@ class WebFilter(private val context: Context, private val handler: Handler) {
             fallback.network(n, works, now, rank = if (c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) 0 else 1)
             if (fallback.relaxed && !aside) Log.i("GoalGuard", "Website blocking stays aside on this network, which did not work with it")
             if (aside && !fallback.relaxed) Log.i("GoalGuard", "Another network, so website blocking is on again")
+            asleep()
             keep()
         }
 
@@ -111,6 +112,20 @@ class WebFilter(private val context: Context, private val handler: Handler) {
         keep()
     }
 
+    /** The screen went off. Call on [handler]'s thread. */
+    fun screenOff() {
+        asleep()
+        keep()
+    }
+
+    /** With the screen off nothing is waited for: a sleeping phone without internet misses its messages. */
+    private fun asleep() {
+        if (power.isInteractive || store.filterHost == null) return
+        val aside = fallback.relaxed
+        fallback.screenOff(SystemClock.uptimeMillis())
+        if (fallback.relaxed && !aside) Log.i("GoalGuard", "The screen is off, so website blocking steps aside without waiting")
+    }
+
     /** The setting changed, or the owner turned blocking on or off. */
     private fun changed() {
         val wanted = store.filterHost
@@ -119,6 +134,7 @@ class WebFilter(private val context: Context, private val handler: Handler) {
             fallback.forget()
         }
         if (wanted != null) fallback.turnedOn(SystemClock.uptimeMillis())
+        asleep()
         keep()
     }
 

@@ -208,14 +208,17 @@ object LimitPolicy {
  * internet access to find out with, so it goes by what Android reports. A network without internet for [PATIENCE_MS] gets
  * blocking out of its way. If the internet then returns, blocking is put back within seconds, because most often the
  * cause was something else: a sign-in page, a weak signal. A network is taken to refuse blocking only on two signs
- * together: the internet goes right after blocking returns, and is back right after it steps aside again. Such a network
- * is tried again less and less often.
+ * together: the internet goes within seconds of blocking returning, and is back right after it steps aside again. Such
+ * a network is tried again less and less often.
  *
  * What was learned is kept for each network. A phone moves between its Wi-Fi and its mobile data while both stay
  * connected, and blocking that started from nothing at every move could go on and off without end. Android reports only
  * the network in use, so for the one the phone has just left, leaving it is the sign: Android moves on when a network
  * loses its internet. Unless it moved to a network it likes better, as from mobile data to a Wi-Fi, which says nothing.
  * And a network that has internet although blocking was on all the while works with it.
+ *
+ * With the screen off there is nobody to block, and a phone without internet misses its messages. So then nothing is
+ * waited for: blocking steps aside at the first word of no internet, and is not tried until the screen is on.
  *
  * All times are milliseconds on a clock that stands still while the phone sleeps, like the monitor's own timer.
  */
@@ -229,7 +232,7 @@ class FilterFallback {
         /** How many times in a row it has refused blocking. */
         var refused = 0
 
-        /** How many tries in a row ended early, whether or not that was the blocking's doing. */
+        /** How many times in a row the internet went within [HELD_MS] of blocking returning, whatever the cause. */
         var early = 0
 
         /**
@@ -336,8 +339,8 @@ class FilterFallback {
             net.lost && net.at != null -> Unit
             else -> {
                 net.lost = true
-                // Internet lost right after blocking came back is almost certainly its doing, so the wait is short.
-                net.at = now + if (justBack(now)) SHORT_PATIENCE_MS else PATIENCE_MS
+                // Internet lost within seconds of blocking coming back is almost certainly its doing, so the wait is short.
+                net.at = now + if (justBack(now, PROMPT_MS)) SHORT_PATIENCE_MS else PATIENCE_MS
             }
         }
     }
@@ -375,9 +378,29 @@ class FilterFallback {
         aside.clear()
     }
 
+    /**
+     * The screen is off. A wait for the internet ends at once, and a try too young to have shown anything is put off:
+     * until the next try on a network that has refused blocking before, until the screen is on again on any other.
+     */
+    fun screenOff(now: Long) {
+        if (id == null || net.relaxed) return
+        val backAt = net.backAt
+        when {
+            net.at != null -> stepAside(now)
+            backAt != null && now - backAt < STALE_MS -> {
+                net.relaxed = true
+                net.backAt = null
+                net.lost = false
+                net.suspectAt = null
+                net.at = now + if (net.refused > 0) retryMs(net.refused) else 0
+            }
+        }
+    }
+
     private fun stepAside(now: Long) {
-        // Internet lost just inside the time got the short wait, and still counts as early when that wait is over.
-        val early = justBack(now, SHORT_PATIENCE_MS)
+        // Internet lost just inside a time still counts as inside it when the wait that followed is over.
+        val prompt = justBack(now, PROMPT_MS + SHORT_PATIENCE_MS)
+        val early = justBack(now, HELD_MS + PATIENCE_MS)
         // After a long stretch of working, this network has shown that it accepts blocking.
         if (net.backAt != null && !early) accepted()
         net.early = if (early) net.early + 1 else 0
@@ -387,7 +410,9 @@ class FilterFallback {
             net.refused++
             net.early = 0
         }
-        relax(now, suspect = early && !proven)
+        // Only a loss within seconds points at blocking so clearly that the internet returning fast settles it. A
+        // later one is as likely a weak signal, and three of those in a row are needed.
+        relax(now, suspect = prompt && !proven)
     }
 
     private fun relax(now: Long, suspect: Boolean) {
@@ -405,7 +430,7 @@ class FilterFallback {
         net.lost = false
     }
 
-    private fun justBack(now: Long, slack: Long = 0) = net.backAt?.let { now - it < HELD_MS + slack } == true
+    private fun justBack(now: Long, within: Long) = net.backAt?.let { now - it < within } == true
 
     private fun retryMs(refused: Int) = (RETRY_MS shl (refused - 1).coerceIn(0, 3)).coerceAtMost(MAX_RETRY_MS)
 
@@ -416,8 +441,11 @@ class FilterFallback {
         const val RETRY_MS = 10 * MINUTE_MS
         const val MAX_RETRY_MS = 60 * MINUTE_MS
 
+        /** The internet going this soon after blocking came back is taken to be its doing. Measured: 4 to 5 seconds. */
+        const val PROMPT_MS = 30_000L
+
         /** Blocking that has run this long on a network without the internet failing is accepted there. */
-        const val HELD_MS = 5 * MINUTE_MS
+        const val HELD_MS = 2 * MINUTE_MS
 
         /** The internet returning this soon after blocking stepped aside was held back by the blocking. */
         const val CONFIRM_MS = 30_000L
