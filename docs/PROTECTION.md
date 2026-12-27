@@ -156,6 +156,7 @@ On a virtual phone running plain Android 16 with a stand-in Instagram.
 | Wi-Fi and mobile data that both do not work with it | Paused after 25 s. Tried once more at 70 s, paused again 5 s later, then left alone. The next try, ten minutes later, cost the internet for 16 s | |
 | A new Wi-Fi connection where mobile data does not work with it, and that Wi-Fi does not either | Paused after 30 s. Tried once more at 75 s, paused again 12 s later, then left alone | |
 | Wi-Fi that does not work with it, mobile data that does | Android moved to mobile data after 5 s, and blocking stayed on | |
+| Leaving a Wi-Fi that does not work with it for mobile data that does, 30 s after blocking failed on the Wi-Fi | Blocking came back on with the move, and stayed | |
 | The blocking service out of reach for one second while Android checked it, on a network with nothing wrong | Paused after 25 s, blocking back 70 s after the failure, and it stayed | |
 | The same with the screen off | Paused in the same second. Blocking back 70 s after the failure, with the screen on by then, and it stayed | |
 | A connection made while the screen is off, on a network with nothing wrong | Had internet a second later, and blocking stayed on | |
@@ -172,4 +173,16 @@ On a virtual phone running plain Android 16 with a stand-in Instagram.
 | Battery | Too little processor time to measure with Instagram closed; no wake lock | The same |
 
 Not proven by these tests: the behaviour of a particular phone maker's Android (pop-up windows and split screen
-included), payment and banking apps, and real browsers on a managed phone.
+included), payment and banking apps, and real browsers on a managed phone. A virtual phone does not fall into deep
+sleep either, so what a sleeping phone does was tested with the screen off and the processor awake.
+
+Known gaps in pausing and returning, found by review and left as they are:
+
+- A network that does not work with blocking costs its first minute again after every new connection, because
+  nothing is remembered across connections.
+- When the phone first meets Wi-Fi and mobile data that both do not work with blocking, the setting can change
+  several times in the first minutes before it settles.
+- If the blocking service cannot be reached for a moment, and the phone changes networks and comes back within the
+  next minute, blocking can be paused for ten minutes on a network with nothing wrong with it. It returns by itself.
+- Turning blocking off and on again from the laptop within a minute of the internet going can cost the internet once
+  more, for about 25 seconds.

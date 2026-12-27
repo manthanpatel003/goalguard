@@ -2,6 +2,13 @@
 
 All notable changes, newest first. What a version means for someone using it comes before what changed inside.
 
+## Unreleased
+
+### Fixed
+- A network joined in the seconds before the screen was switched on could lose website blocking for about a minute,
+  when it was slow to show that it has internet. With the screen on it now gets the usual twenty seconds.
+- Release notes no longer break lines in the middle of a sentence, and say how to update only once.
+
 ## 0.5.1
 
 Fixes from independent reviews of 0.5.0, each one checked on a virtual phone, and a much smaller download.
