@@ -93,6 +93,11 @@ class Store(context: Context) {
         get() = prefs.getLong("laptopSeen", 0L)
         set(v) = prefs.edit().putLong("laptopSeen", v).apply()
 
+    init {
+        // Kept by versions before 0.5.1, which wrote it on every look.
+        if (prefs.contains("heartbeat")) prefs.edit().remove("heartbeat").apply()
+    }
+
     /** The last thing the laptop changed, in words for the Laptop screen. */
     val laptopChange: String? get() = prefs.getString("laptopChange", null)
     val laptopChangedAt: Long get() = prefs.getLong("laptopChangedAt", 0L)
@@ -100,9 +105,10 @@ class Store(context: Context) {
     fun noteLaptopChange(what: String, now: Long = System.currentTimeMillis()) =
         prefs.edit().putString("laptopChange", what).putLong("laptopChangedAt", now).apply()
 
-    var heartbeat: Long
-        get() = prefs.getLong("heartbeat", 0L)
-        set(v) = prefs.edit().putLong("heartbeat", v).apply()
+    /** Whether Instagram time could be counted at the last look, so the moment it stops can be told to the owner once. */
+    var counting: Boolean
+        get() = prefs.getBoolean("counting", false)
+        set(v) { if (v != counting) prefs.edit().putBoolean("counting", v).apply() }
 
     var enforcementError: String?
         get() = prefs.getString("enforcementError", null)

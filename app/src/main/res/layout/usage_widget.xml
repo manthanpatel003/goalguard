@@ -9,16 +9,16 @@
     android:paddingHorizontal="14dp"
     android:paddingVertical="8dp">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:maxLines="1" android:ellipsize="end" android:text="Instagram today" android:textColor="#8FD3BF" android:textSize="13dp" />
+        android:maxLines="1" android:ellipsize="end" android:text="@string/widget_today_title" android:textColor="#8FD3BF" android:textSize="13dp" />
     <!-- Grows with the widget. -->
     <TextView android:id="@+id/time" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:autoSizeMaxTextSize="44dp" android:autoSizeMinTextSize="14dp" android:autoSizeTextType="uniform"
         android:gravity="center_vertical" android:includeFontPadding="false" android:maxLines="1"
-        android:text="17 min" android:textColor="#FFFFFF" android:textStyle="bold" />
+        android:text="" android:textColor="#FFFFFF" android:textStyle="bold" />
     <!-- One block for each session of the day. Filled blocks are still left, as in the app. -->
     <ImageView android:id="@+id/strip" android:layout_width="match_parent" android:layout_height="8dp"
-        android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/strip_preview" />
+        android:importantForAccessibility="no" android:scaleType="fitXY" />
     <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end"
-        android:text="43 min left of 1 h" android:textColor="#D5E3DE" android:textSize="13dp" />
+        android:text="" android:textColor="#D5E3DE" android:textSize="13dp" />
 </LinearLayout>

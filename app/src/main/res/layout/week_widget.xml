@@ -10,10 +10,10 @@
     android:paddingVertical="10dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Instagram, last 7 days" android:textColor="#8FD3BF" android:textSize="13dp" />
+            android:maxLines="1" android:ellipsize="end" android:text="@string/widget_week_title" android:textColor="#8FD3BF" android:textSize="13dp" />
         <TextView android:id="@+id/limit" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:maxLines="1" android:text="" android:textColor="#D5E3DE" android:textSize="13dp" />
     </LinearLayout>
-    <ImageView android:id="@+id/chart" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+    <ImageView android:id="@+id/chart" android:contentDescription="@string/week_description" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:layout_marginTop="4dp" android:scaleType="fitCenter" />
 </LinearLayout>

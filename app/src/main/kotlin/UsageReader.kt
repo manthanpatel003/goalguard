@@ -12,7 +12,10 @@ import java.time.LocalDate
 /** [usedMs] is null when Android no longer has records for that day. */
 data class DayUsage(val date: LocalDate, val usedMs: Long?)
 
-data class Usage(val usedMs: Long = 0, val inForeground: Boolean = false, val spans: List<LongRange> = emptyList())
+/** [day] is the day this time belongs to, which matters for a reading taken right at the reset. */
+data class Usage(
+    val usedMs: Long = 0, val inForeground: Boolean = false, val spans: List<LongRange> = emptyList(), val day: LocalDate = goalDay(),
+)
 
 fun hasUsageAccess(context: Context): Boolean {
     val ops = context.getSystemService(AppOpsManager::class.java)
@@ -21,17 +24,21 @@ fun hasUsageAccess(context: Context): Boolean {
 }
 
 /** Reads Instagram's foreground time from Android's own usage events, incrementally. Not thread-safe. */
-class UsageReader(private val context: Context) {
-    private val manager = context.getSystemService(UsageStatsManager::class.java)
-    private val store = Store(context)
+class UsageReader(context: Context) {
+    // The application's own context, so a reader may outlive the screen or receiver that made it.
+    private val context: Context = context.applicationContext
+    private val manager = this.context.getSystemService(UsageStatsManager::class.java)
+    private val store = Store(this.context)
     private var tracker = ForegroundTracker(0)
     private var dayStart = -1L
     private var lastEvent = 0L
     private var rebuiltAt = 0L
     private var home: String? = null
+    private var savedAt = 0L
 
     fun read(now: Long = System.currentTimeMillis()): Usage {
-        val start = startOfDay(goalDay())
+        val day = goalDay()
+        val start = startOfDay(day)
         // Periodic full rebuild picks up any event that Android delivered late.
         if (start != dayStart || now < lastEvent || now - rebuiltAt !in 0..REBUILD_MS) {
             dayStart = start
@@ -49,8 +56,13 @@ class UsageReader(private val context: Context) {
         }
         val saved = store.spans
         val spans = mergeSpans(tracker.spans(now), saved, start, now)
-        if (spans != saved) store.spans = spans
-        return Usage(spans.sumOf { it.last - it.first }, tracker.inForeground, spans)
+        // While Instagram is open the time grows with every look. Storage is written twice a minute at most, and at once
+        // when Instagram closes, so a sudden switch-off loses half a minute and the battery is spared.
+        if (spans != saved && (!tracker.inForeground || now - savedAt !in 0..SAVE_EVERY_MS)) {
+            store.spans = spans
+            savedAt = now
+        }
+        return Usage(spans.sumOf { it.last - it.first }, tracker.inForeground, spans, day)
     }
 
     /** The last seven days, oldest first, worked out from Android's own records. Nothing is saved. */
@@ -90,5 +102,6 @@ class UsageReader(private val context: Context) {
     private companion object {
         const val LOOKBACK_MS = 6 * 60 * 60 * 1000L
         const val REBUILD_MS = 5 * 60 * 1000L
+        const val SAVE_EVERY_MS = 30_000L
     }
 }

@@ -1,9 +1,11 @@
 package com.goalguard.app
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
@@ -58,29 +60,34 @@ class LaptopReceiver : BroadcastReceiver() {
                 WebFilter.turnOn(context, host)?.let { "error: $it" } ?: run {
                     GuardService.retire(context)
                     MonitorService.start(context)
-                    store.noteLaptopChange("Website filter turned on", now)
+                    store.noteLaptopChange("Website blocking turned on", now)
                     "filter=$host"
                 }
             }
             "com.goalguard.app.FILTER_OFF" -> WebFilter.turnOff(context)?.let { "error: $it" } ?: run {
-                store.noteLaptopChange("Website filter turned off", now)
+                store.noteLaptopChange("Website blocking turned off", now)
                 "filter=off"
             }
             "com.goalguard.app.RELEASE" -> {
                 val managed = Enforcer.isDeviceOwner(context)
-                Enforcer.release(context).also { if (managed) store.noteLaptopChange("Full lock removed", now) }
+                Enforcer.release(context).also {
+                    if (managed) store.noteLaptopChange("Full lock removed", now)
+                    // Android stops the manager's own service with the role, so the ordinary one takes over the counting.
+                    if (managed && !Enforcer.isDeviceOwner(context)) MonitorService.start(context)
+                }
             }
             else -> "error: unknown command"
         }
     }
 
-    private fun status(context: Context, store: Store, now: Long, withWeek: Boolean): PhoneStatus {
+    private fun status(context: Context, store: Store, now: Long, withWeek: Boolean): PhoneStatus = synchronized(lock) {
         val counting = hasUsageAccess(context)
-        val reader = UsageReader(context)
-        val usage = if (counting) reader.read(now) else Usage()
+        // The laptop asks every few seconds. One reader only looks at what happened since its last answer.
+        val records = reader ?: UsageReader(context).also { reader = it }
+        val usage = if (counting) records.read(now) else Usage()
         val limits = store.limits
         val owner = Enforcer.isDeviceOwner(context)
-        return PhoneStatus(
+        PhoneStatus(
             version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
             now = now,
             limits = limits,
@@ -91,13 +98,14 @@ class LaptopReceiver : BroadcastReceiver() {
             breakUntil = store.breakUntil,
             resetAt = startOfDay(goalDay().plusDays(1)),
             counting = counting,
-            watching = now - store.heartbeat in 0..WATCHING_MS,
-            mode = protectionMode(owner, WebFilter.isOn(context), GuardService.running),
+            watching = isWatching(Monitor.isRunning, context.getSystemService(PowerManager::class.java).isInteractive, now - Monitor.lookedAt),
+            mode = protectionMode(owner, WebFilter.isWanted(context), GuardService.running),
             filter = store.filterHost,
+            paused = WebFilter.isPaused(context),
             admin = Enforcer.isAdmin(context),
             missing = SetupStep.entries.filterNot { it.isDone(context) }.map { it.name },
             message = store.message,
-            week = if (counting && withWeek) reader.week(now).map { day -> day.usedMs?.let { it / MINUTE_MS } } else null,
+            week = if (counting && withWeek) records.week(now).map { day -> day.usedMs?.let { it / MINUTE_MS } } else null,
             error = store.enforcementError,
         )
     }
@@ -106,7 +114,11 @@ class LaptopReceiver : BroadcastReceiver() {
         /** In memory, so a laptop that asks every few seconds does not wear the phone's storage. */
         @Volatile var seenAt = 0L
         private const val SAVE_EVERY_MS = 60_000L
-        const val WATCHING_MS = 150_000L
+        private val lock = Any()
+
+        // A reader keeps only the application's context, which lives as long as the app does.
+        @SuppressLint("StaticFieldLeak")
+        private var reader: UsageReader? = null
 
         /** Read on the phone itself: are the switches on, is a cable in, and when did the laptop last ask. */
         fun link(context: Context): LaptopLink {

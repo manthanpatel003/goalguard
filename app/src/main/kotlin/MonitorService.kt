@@ -18,6 +18,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "GoalGuard"
 private const val CHANNEL_STATUS = "status"
@@ -48,12 +49,14 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
     }
 
     fun start() {
+        running.incrementAndGet()
         context.registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON))
         filter.start()
         check()
     }
 
     fun stop() {
+        running.decrementAndGet()
         context.unregisterReceiver(screenOn)
         filter.stop()
         thread.quit()
@@ -87,14 +90,19 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
             val limits = store.limits
             val left = minOf(limits.sessionMs - LimitPolicy.session(usage.spans, now, limits).usedMs, limits.dailyMs - usage.usedMs)
             if (!usage.inForeground) Widgets.refresh(context, access, usage.usedMs)
-            store.heartbeat = now
+            // Without usage access nothing is counted, and outside the full lock that ends the limit. The owner is told once.
+            if (access != store.counting) {
+                if (access) clearNotCounting(context) else notifyNotCounting(context, shut = suspends)
+                store.counting = access
+            }
+            lookedAt = now
             timing = awake && usage.inForeground
             rest = LimitPolicy.restMs(timing, block != Block.NONE, left, awake, woken, suspends)
             // Instagram returns on time after a break.
             if (block == Block.BREAK && awake) rest = minOf(rest, (store.breakUntil - now).coerceAtLeast(500))
             if (timing && block != Block.NONE) intervene()
         } catch (e: RuntimeException) {
-            Log.e(TAG, "Monitor check failed", e) // The heartbeat goes stale, which the dashboard reports.
+            Log.e(TAG, "Monitor check failed", e) // The last look goes stale, which Home and the laptop report.
         }
         if (again && !timing) rest = 1_000
         again = false
@@ -111,8 +119,19 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
         Handler(Looper.getMainLooper()).postDelayed({ showReminder(context, website = false) }, delay)
     }
 
-    private companion object {
-        const val WAKE_GAP_MS = 2_000L
+    companion object {
+        private const val WAKE_GAP_MS = 2_000L
+        private val running = AtomicInteger(0)
+
+        /** True while a monitor is alive in this app. */
+        val isRunning: Boolean get() = running.get() > 0
+
+        /**
+         * When a monitor last looked. Kept in memory and not in storage: it is written many times a minute, and a
+         * closed app has, correctly, never looked.
+         */
+        @Volatile var lookedAt = 0L
+            private set
     }
 }
 
@@ -121,7 +140,7 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
  * so it ends as soon as [GuardService] can do the counting without either.
  */
 class MonitorService : Service() {
-    private val monitor by lazy { Monitor(this, woken = false) }
+    private var monitor: Monitor? = null
     private val main = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?) = null
@@ -136,10 +155,18 @@ class MonitorService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, status, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(1, status)
-        inForeground = true
-        monitor.start()
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(1, status, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            else startForeground(1, status)
+            inForeground = true
+            clearStopped(this)
+        } catch (e: RuntimeException) {
+            // Android can refuse this when it restarts the service by itself. The count goes on for as long as the
+            // phone lets it, and the owner is told, because without the notification it may be closed at any time.
+            Log.e(TAG, "Android refused to keep the monitor in front", e)
+            notifyStopped(this)
+        }
+        monitor = Monitor(this, woken = false).also { it.start() }
         main.postDelayed(::warnIfGuardDied, 20_000)
     }
 
@@ -155,7 +182,8 @@ class MonitorService : Service() {
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
         inForeground = false
-        monitor.stop()
+        monitor?.stop()
+        monitor = null
         super.onDestroy()
     }
 
@@ -176,8 +204,10 @@ class MonitorService : Service() {
             if (GuardService.running || Enforcer.isDeviceOwner(context)) return // Android keeps those running itself.
             try {
                 context.startForegroundService(Intent(context, MonitorService::class.java))
-            } catch (e: IllegalStateException) {
+            } catch (e: RuntimeException) {
+                // Not allowed from the background. If the monitor was closed, only opening GoalGuard brings it back.
                 Log.w(TAG, "Android refused a background start", e)
+                if (!inForeground && Store(context).onboarded) notifyStopped(context)
             }
         }
 

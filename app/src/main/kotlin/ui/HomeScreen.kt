@@ -8,7 +8,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -71,6 +70,7 @@ private fun Status(state: AppState?, onOpen: () -> Unit) {
         state == null || state.monitoring == Monitoring.STARTING -> "Starting" to Tone.WORKING
         state.monitoring == Monitoring.NEEDS_ACCESS -> "Not watching Instagram yet" to Tone.ATTENTION
         state.monitoring == Monitoring.STOPPED -> "Protection has stopped" to Tone.ATTENTION
+        state.filterPaused -> "Watching Instagram. Website blocking is paused" to Tone.GOOD
         state.filterOn -> "Watching Instagram, blocking websites" to Tone.GOOD
         else -> "Watching Instagram" to Tone.GOOD
     }
@@ -158,8 +158,8 @@ private fun NextStep(state: AppState?, onBegin: (SetupStep) -> Unit, onOpenProte
                 )
                 state.error != null -> Notice("Part of your protection failed", state.error, action = "Open Protection", error = true, onAction = onOpenProtection)
                 // There are two ways to turn this one on, so it leads to the page that explains both.
-                next == SetupStep.WEBSITES -> Notice("${next.label} is off", next.without, action = "See how to turn it on", onAction = { onOpen(Routes.WEBSITES) })
-                next != null -> Notice("${next.label} is off", next.without, action = next.action, onAction = { onBegin(next) })
+                next == SetupStep.WEBSITES -> Notice(next.off, next.without, action = "See how to turn it on", onAction = { onOpen(Routes.WEBSITES) })
+                next != null -> Notice(next.off, next.without, action = next.action, onAction = { onBegin(next) })
             }
         }
     }
@@ -169,8 +169,8 @@ private fun NextStep(state: AppState?, onBegin: (SetupStep) -> Unit, onOpenProte
 @Composable
 fun Today(state: AppState?, modifier: Modifier = Modifier) {
     if (state == null || state.monitoring == Monitoring.NEEDS_ACCESS) return
-    val used = formatDuration(state.usedMs)
-    val left = formatDuration(state.dayLeftMs)
+    val used = state.usedText
+    val left = state.leftText
     Column(
         modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Today. $used used, $left left. A fresh day starts at ${resetClock()}." },
         Arrangement.spacedBy(Space.sm),
@@ -197,8 +197,10 @@ private fun Rules(state: AppState?, onOpen: (String) -> Unit) {
                 when {
                     state == null -> "Checking"
                     !state.filterOn -> "Blocking is off"
+                    state.fullLock -> "Chrome and Brave refuse blocked websites"
+                    state.filterPaused -> "Paused on this network. It turns itself back on"
                     state.filtered -> "Adult websites are blocked"
-                    else -> "Blocked sites close and lock your screen"
+                    else -> "Blocked websites close and lock your screen"
                 },
                 GoalIcons.Globe,
             ) { onOpen(Routes.WEBSITES) }
@@ -234,11 +236,10 @@ fun Week(state: AppState?) {
 @Composable
 private fun WeekChart(week: List<DayUsage>, limits: Limits) {
     val locale = Locale.getDefault()
-    val largeText = LocalDensity.current.fontScale > 1.3f
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     val dayStyle = if (largeText) TextStyle.NARROW else TextStyle.SHORT
     val top = maxOf(limits.dailyMs * 5 / 4, week.maxOf { it.usedMs ?: 0L })
     val scheme = MaterialTheme.colorScheme
-    val dash = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 8f)) }
     val spoken = week.joinToString(". ") {
         val over = if ((it.usedMs ?: 0L) > limits.dailyMs) ", over your limit" else ""
         "${it.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)}, ${it.usedMs?.let(::formatDuration) ?: "no record"}$over"
@@ -265,6 +266,8 @@ private fun WeekChart(week: List<DayUsage>, limits: Limits) {
                 drawRoundRect(color, Offset(slot * i + (slot - w) / 2, size.height - h), Size(w, h), CornerRadius(6.dp.toPx()))
             }
             val y = size.height * (1f - limits.dailyMs.toFloat() / top)
+            // Dashes of the same size on every screen.
+            val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
             drawLine(scheme.onSurface, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = dash)
         }
         Row(Modifier.fillMaxWidth()) {

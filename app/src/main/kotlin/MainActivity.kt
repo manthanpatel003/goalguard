@@ -3,6 +3,7 @@ package com.goalguard.app
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -43,7 +44,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val nightNow = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        clearBars(when (vm.prefs.value.themeMode) { ThemeMode.SYSTEM -> nightNow; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true })
         setContent {
             val prefs by vm.prefs.collectAsStateWithLifecycle()
             val state by vm.state.collectAsStateWithLifecycle()
@@ -52,16 +54,25 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            LaunchedEffect(dark) {
-                val style = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
-                enableEdgeToEdge(style, style)
-            }
+            LaunchedEffect(dark) { clearBars(dark) }
             val snackbar = remember { SnackbarHostState() }
-            LaunchedEffect(Unit) { vm.notices.collect { snackbar.showSnackbar(it) } }
+            // Only the main screens have a place to show a notice. Collected earlier, they would all wait and replay there.
+            LaunchedEffect(prefs.onboarded) { if (prefs.onboarded) vm.notices.collect { snackbar.showSnackbar(it) } }
             GoalGuardTheme(prefs.themeMode, prefs.wallpaperColors) {
                 Surface { if (prefs.onboarded) AppRoot(screens(state, prefs), snackbar) else Onboarding(state, prefs) }
             }
         }
+    }
+
+    /**
+     * Draws the app behind the status and navigation bars, with their icons dark or light to suit the app's theme.
+     * Not SystemBarStyle.auto: with three-button navigation that makes Android paint its own pale band under the
+     * app's bottom bar.
+     */
+    private fun clearBars(dark: Boolean) {
+        val clear = android.graphics.Color.TRANSPARENT
+        val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+        enableEdgeToEdge(style, style)
     }
 
     @Composable
@@ -129,7 +140,7 @@ class MainActivity : ComponentActivity() {
             tried = tried + step
             while (SystemClock.elapsedRealtime() < until) {
                 if (step.isDone(this@MainActivity)) {
-                    vm.notify("${step.label} is on")
+                    vm.notify(step.on)
                     startActivity(
                         Intent(this@MainActivity, MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),

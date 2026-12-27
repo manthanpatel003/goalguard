@@ -94,14 +94,21 @@ class WebFilter(private val context: Context, private val handler: Handler) {
         private const val PATIENCE_MS = 20_000L
         private const val RETRY_MS = 10 * MINUTE_MS
 
+        /** The laptop turned blocking on. It can still be paused on the network the phone is on right now. */
+        fun isWanted(context: Context): Boolean = Store(context).filterHost != null
+
+        /** Blocking is doing its work on this network. */
         fun isOn(context: Context): Boolean {
             val host = Store(context).filterHost ?: return false
             return read(context, MODE) == STRICT && read(context, HOST) == host
         }
 
+        /** Turned on, but stepped aside because this network left the phone without internet. It comes back by itself. */
+        fun isPaused(context: Context): Boolean = isWanted(context) && !isOn(context)
+
         /** Only the laptop calls this. Null when it worked, otherwise what is wrong. */
         fun turnOn(context: Context, host: String): String? {
-            if (!Regex("[a-z0-9-]+(\\.[a-z0-9-]+)+").matches(host)) return "that is not a DNS host name"
+            if (!DomainRules.isDnsHost(host)) return "that is not a DNS host name"
             if (!mayWrite(context)) return "the permission is missing"
             val store = Store(context)
             if (store.filterHost == null) store.dnsBefore = "${read(context, MODE).orEmpty()}|${read(context, HOST).orEmpty()}"
@@ -130,7 +137,8 @@ class WebFilter(private val context: Context, private val handler: Handler) {
             if (read(context, HOST).orEmpty() != host) Settings.Global.putString(context.contentResolver, HOST, host)
             if (read(context, MODE) != mode) Settings.Global.putString(context.contentResolver, MODE, mode)
             Unit
-        } catch (e: SecurityException) {
+        } catch (e: RuntimeException) {
+            // Without the permission, or on a phone whose settings refuse the value. The filter stays as it was.
             Log.e("GoalGuard", "The website filter could not be set", e)
             Unit
         }

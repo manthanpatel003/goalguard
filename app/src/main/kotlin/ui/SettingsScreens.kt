@@ -1,6 +1,7 @@
 package com.goalguard.app.ui
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -43,15 +44,11 @@ fun SettingsScreen(
             (state?.limits ?: Limits()).let { "${formatDuration(it.dailyMs)} a day, ${formatDuration(it.sessionMs)} at a time" },
             GoalIcons.Timer,
         ) { onOpen(Routes.LIMITS) }
-        GroupRow(
-            "Laptop control", if (state?.link?.talking(state.now) == true) "Your laptop is connected" else "Where your limits are changed",
-            GoalIcons.Laptop,
-        ) { onOpen(Routes.LAPTOP) }
     }
-    Group("Protection") {
+    Group("Keeping it on") {
         val missing = state?.missing?.size ?: 0
         GroupRow(
-            "Permissions and monitoring",
+            "Protection",
             when {
                 state == null -> "Checking"
                 state.monitoring == Monitoring.STOPPED -> "Monitoring has stopped"
@@ -61,6 +58,10 @@ fun SettingsScreen(
             },
             GoalIcons.Shield,
         ) { onOpen(Routes.PROTECTION) }
+        GroupRow(
+            "Laptop control", if (state?.link?.talking(state.now) == true) "Your laptop is connected" else "Where your limits are changed",
+            GoalIcons.Laptop,
+        ) { onOpen(Routes.LAPTOP) }
     }
     Group("Home screen") {
         GroupRow("Add today widget", "How long you used Instagram today", onClick = { onWidget(false) })
@@ -71,7 +72,7 @@ fun SettingsScreen(
         if (Build.VERSION.SDK_INT >= 31) GroupSwitchRow("Wallpaper colours", "Match GoalGuard to your phone's colours", prefs.wallpaperColors, onChange = onWallpaper)
     }
     Group("About") {
-        GroupRow("Private by design", "No account and no server. Only today's Instagram times are kept, and they never leave this phone.")
+        GroupRow("Private by design", "No account, no server, and no internet access for GoalGuard. Your Instagram times stay on this phone. Only your own laptop can read them, through the cable.")
         GroupRow("Open source", "Anyone can read how GoalGuard works and build it themselves.")
         GroupRow("Version", version)
     }
@@ -102,49 +103,61 @@ fun ReminderScreen(
     prefs: Prefs, voice: VoiceState, onBack: () -> Unit, onSave: (String) -> Unit, onVoice: (Boolean) -> Unit,
     onSpeed: (VoiceSpeed) -> Unit, onPlay: (String) -> Unit, onStop: () -> Unit,
     photos: List<File>, onAddPhotos: () -> Unit, onRemovePhoto: (File) -> Unit, onPreview: () -> Unit,
-) = DetailPage("Reminder and voice", onBack) {
+) {
     var draft by rememberSaveable(prefs.message) { mutableStateOf(prefs.message) }
     val changed = draft.trim() != prefs.message && draft.isNotBlank()
-    Supporting("This is what you'll see when your time is up or you try a blocked website. Write it as the person you want to be.")
-    Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        MessageField(draft) { draft = it }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-            PrimaryButton("Save reminder", { onSave(draft) }, enabled = changed)
-            SecondaryButton("Preview", onPreview, Modifier.heightIn(min = Space.touch).align(Alignment.CenterVertically))
-            if (draft != DEFAULT_MESSAGE) TextButton({ draft = DEFAULT_MESSAGE }, Modifier.align(Alignment.CenterVertically)) { Text("Use original") }
+    // Words that were typed but not saved are never thrown away without asking.
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    BackHandler(changed) { leaving = true }
+    if (leaving) AlertDialog(
+        onDismissRequest = { leaving = false },
+        title = { Text("Save your reminder?") },
+        text = { Text("You changed the words but didn't save them.") },
+        confirmButton = { TextButton({ leaving = false; onSave(draft); onBack() }) { Text("Save") } },
+        dismissButton = { TextButton({ leaving = false; onBack() }) { Text("Discard") } },
+    )
+    DetailPage("Reminder and voice", { if (changed) leaving = true else onBack() }) {
+        Supporting("This is what you'll see when your time is up or you try a blocked website. Write it as the person you want to be.")
+        Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            MessageField(draft) { draft = it }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                PrimaryButton("Save reminder", { onSave(draft) }, enabled = changed)
+                SecondaryButton("Preview", onPreview, Modifier.heightIn(min = Space.touch).align(Alignment.CenterVertically))
+                if (draft != DEFAULT_MESSAGE) TextButton({ draft = DEFAULT_MESSAGE }, Modifier.align(Alignment.CenterVertically)) { Text("Use original") }
+            }
+            AnimatedVisibility(changed) { Supporting("Preview shows the saved reminder. Save to use your changes.") }
         }
-        AnimatedVisibility(changed) { Supporting("Preview shows the saved reminder. Save to use your changes.") }
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        SectionHeader("Faces that stop you")
-        Supporting("Add your mom, your family, or whoever you're doing this for. Their photo fills every second warning. Photos stay on this phone.")
-        if (photos.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-            photos.forEachIndexed { i, file -> PhotoTile(file, i + 1) { onRemovePhoto(file) } }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            SectionHeader("Faces that stop you")
+            Supporting("Add your mom, your family, or whoever you're doing this for. Their photo fills every second reminder. Photos stay on this phone.")
+            if (photos.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                photos.forEachIndexed { i, file -> PhotoTile(file, i + 1) { onRemovePhoto(file) } }
+            }
+            if (photos.size < Photos.MAX) SecondaryButton(if (photos.isEmpty()) "Add photos" else "Add more", onAddPhotos)
         }
-        if (photos.size < Photos.MAX) SecondaryButton(if (photos.isEmpty()) "Add photos" else "Add more", onAddPhotos)
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        SectionHeader("Voice")
-        SwitchRow("Read my reminder aloud", "Stays quiet in calls and when your phone is on silent or vibrate", prefs.voiceOn, onVoice)
-        AnimatedVisibility(prefs.voiceOn) {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-                Text("Speed", style = MaterialTheme.typography.bodyLarge)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    VoiceSpeed.entries.forEachIndexed { i, speed ->
-                        SegmentedButton(speed == prefs.voiceSpeed, { onSpeed(speed) }, SegmentedButtonDefaults.itemShape(i, VoiceSpeed.entries.size)) { Text(speed.label) }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            SectionHeader("Voice")
+            SwitchRow("Read my reminder aloud", "Stays quiet in calls and when your phone is on silent or vibrate", prefs.voiceOn, onVoice)
+            AnimatedVisibility(prefs.voiceOn) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                    Text("Speed", style = MaterialTheme.typography.bodyLarge)
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        VoiceSpeed.entries.forEachIndexed { i, speed ->
+                            SegmentedButton(speed == prefs.voiceSpeed, { onSpeed(speed) }, SegmentedButtonDefaults.itemShape(i, VoiceSpeed.entries.size)) { Text(speed.label) }
+                        }
                     }
+                    val playing = voice == VoiceState.SPEAKING
+                    SecondaryButton(if (playing) "Stop" else "Play it now", { if (playing) onStop() else onPlay(draft.ifBlank { DEFAULT_MESSAGE }) })
+                    val problem = when (voice) {
+                        VoiceState.PHONE_SILENT -> "Your phone is on silent or vibrate, so the reminder stays quiet. Turn sound on to hear it."
+                        VoiceState.IN_CALL -> "You're in a call, so the reminder stays quiet."
+                        VoiceState.UNAVAILABLE -> "Your phone's text-to-speech isn't working. The reminder will still show on screen."
+                        else -> null
+                    }
+                    if (problem != null) Text(problem, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = statusColors.warning, style = MaterialTheme.typography.bodyMedium)
                 }
-                val playing = voice == VoiceState.SPEAKING
-                SecondaryButton(if (playing) "Stop" else "Play it now", { if (playing) onStop() else onPlay(draft.ifBlank { DEFAULT_MESSAGE }) })
-                val problem = when (voice) {
-                    VoiceState.PHONE_SILENT -> "Your phone is on silent or vibrate, so the reminder stays quiet. Turn sound on to hear it."
-                    VoiceState.IN_CALL -> "You're in a call, so the reminder stays quiet."
-                    VoiceState.UNAVAILABLE -> "Your phone's text-to-speech isn't working. The reminder will still show on screen."
-                    else -> null
-                }
-                if (problem != null) Text(problem, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = statusColors.warning, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -208,7 +221,8 @@ fun ProtectionScreen(state: AppState?, tried: Set<SetupStep>, onBack: () -> Unit
                 "Blocked websites",
                 when {
                     state.fullLock -> "Chrome and Brave refuse them"
-                    state.filtered -> "Refused by your phone's DNS filter"
+                    state.filterPaused -> "Paused on this network. It turns itself back on"
+                    state.filtered -> "Refused by your phone, in nearly every app"
                     state.guard -> "The tab closes and your screen locks"
                     else -> "Not blocked"
                 },
@@ -226,7 +240,8 @@ fun ProtectionScreen(state: AppState?, tried: Set<SetupStep>, onBack: () -> Unit
 
 @Composable
 private fun PhotoTile(file: File, number: Int, onRemove: () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    val image by produceState<ImageBitmap?>(null, file) { value = withContext(Dispatchers.IO) { Photos.load(file, 4)?.asImageBitmap() } }
+    var image by remember(file) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(file) { image = withContext(Dispatchers.IO) { Photos.load(file, 4)?.asImageBitmap() } }
     Box(Modifier.size(96.dp).clip(MaterialTheme.shapes.medium)) {
         image?.let { Image(it, "Photo $number", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }

@@ -20,6 +20,7 @@ import com.goalguard.app.ui.Shock
 class InterventionActivity : ComponentActivity() {
     private var voice: ReminderVoice? = null
     private var turn = 0
+    private var waiting = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +29,7 @@ class InterventionActivity : ComponentActivity() {
         val store = Store(this)
         val website = intent.getBooleanExtra(EXTRA_WEBSITE, false)
         val preview = intent.getBooleanExtra(EXTRA_PREVIEW, false)
+        waiting = !website && !preview
         val shown = savedInstanceState?.getInt(TURN) ?: store.nextWarning()
         turn = shown
         val shock = pickShock(shown)
@@ -71,6 +73,12 @@ class InterventionActivity : ComponentActivity() {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         finish()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // It waits behind the lock screen. Unlocked after the break is over, its words would no longer be true.
+        if (waiting && Store(this).block() == Block.NONE) finish()
     }
 
     override fun onStop() {

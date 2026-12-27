@@ -55,6 +55,8 @@ fun AppRoot(screens: Screens, snackbar: SnackbarHostState, start: String = Route
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: start
     val tab = Tab.entries.firstOrNull { it.route == route }
+    // A page behind a tab still belongs to that tab, which stays marked on the rail.
+    val owner = tab ?: Tab.entries.firstOrNull { it.route == nav.previousBackStackEntry?.destination?.route }
     fun select(t: Tab) = nav.navigate(t.route) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -62,17 +64,24 @@ fun AppRoot(screens: Screens, snackbar: SnackbarHostState, start: String = Route
     }
     // A row on one tab can lead to another tab, which is a switch and not a new page.
     fun open(target: String) = Tab.entries.firstOrNull { it.route == target }?.let(::select) ?: nav.navigate(target) { launchSingleTop = true }
-    val back: () -> Unit = { nav.popBackStack() }
+    // Only a page behind a tab can go back. A second tap during the animation must not take the tab away too.
+    val back: () -> Unit = { if (Tab.entries.none { it.route == nav.currentDestination?.route }) nav.popBackStack() }
+    // On the rail, the marked tab leads back to its own first page.
+    fun choose(t: Tab) { if (tab == null && t == owner) nav.popBackStack(t.route, inclusive = false) else select(t) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val rail = maxWidth >= 600.dp
         Row(Modifier.fillMaxSize()) {
-            if (rail) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer, header = { BrandMark(Modifier.padding(top = Space.m)) }) {
+            // Clear of the camera cutout too, which sits on this side when the phone is turned.
+            val railInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
+            if (rail) NavigationRail(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer, header = { BrandMark(Modifier.padding(top = Space.m)) }, windowInsets = railInsets,
+            ) {
                 Spacer(Modifier.weight(1f))
-                for (t in Tab.entries) NavigationRailItem(t == tab, { select(t) }, { Icon(t.icon, null) }, label = { Text(t.label) })
+                for (t in Tab.entries) NavigationRailItem(t == owner, { choose(t) }, { Icon(t.icon, null) }, label = { Text(t.label) })
                 Spacer(Modifier.weight(1f))
             }
-            Column(Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)) else Modifier)) {
+            Column(Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(railInsets.only(WindowInsetsSides.Start)) else Modifier)) {
                 val bar = !rail && tab != null
                 Box(Modifier.weight(1f).then(if (bar) Modifier.consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)) else Modifier)) {
                     NavHost(

@@ -39,6 +39,24 @@ fun notifyGuardOff(context: Context) = notifyAlert(
 
 fun clearGuardOff(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(3)
 
+/** Usage access was switched off. With [shut] true GoalGuard manages the phone and keeps Instagram closed meanwhile. */
+fun notifyNotCounting(context: Context, shut: Boolean) = notifyAlert(
+    context, 4, "Instagram time isn't being counted",
+    "Usage access for GoalGuard was switched off. " +
+        (if (shut) "Instagram stays closed until it is back on." else "Your limit has stopped until it is back on.") + " Tap to turn it on.",
+    PendingIntent.getActivity(context, 4, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+)
+
+fun clearNotCounting(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(4)
+
+/** The phone closed GoalGuard and Android won't let it start again by itself. */
+fun notifyStopped(context: Context) = notifyAlert(
+    context, 5, "GoalGuard has stopped", "Your phone closed GoalGuard, so your limit isn't running. Tap to start it again.",
+    PendingIntent.getActivity(context, 5, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+)
+
+fun clearStopped(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(5)
+
 private fun notifyAlert(context: Context, id: Int, title: String, text: String, open: PendingIntent) =
     context.getSystemService(NotificationManager::class.java).notify(
         id,
@@ -49,5 +67,6 @@ private fun notifyAlert(context: Context, id: Int, title: String, text: String, 
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .build(),
     )

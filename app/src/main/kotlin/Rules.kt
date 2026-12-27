@@ -25,7 +25,7 @@ data class Limits(val dailyMin: Int = 60, val sessionMin: Int = 5, val breakMin:
     val breakMs: Long get() = breakMin * MINUTE_MS
 
     /** How many whole sessions fit in a day, when that is a number small enough to draw. */
-    val sessionsPerDay: Int? get() = (dailyMin / sessionMin).takeIf { sessionMin > 0 && dailyMin % sessionMin == 0 && it in 2..24 }
+    val sessionsPerDay: Int? get() = if (sessionMin <= 0) null else (dailyMin / sessionMin).takeIf { dailyMin % sessionMin == 0 && it in 2..24 }
 
     /** Null when these limits make sense, otherwise what is wrong. */
     val problem: String? get() = when {
@@ -47,6 +47,10 @@ object DomainRules {
 
     /** [address] is the text of a browser's address bar, which can also hold search words. */
     fun isBlockedAddress(address: String?): Boolean = address?.let(::hostOf)?.let(::isBlocked) == true
+
+    /** A name a phone can use as its Private DNS provider: lower-case labels with dots between, as long as DNS allows. */
+    fun isDnsHost(host: String): Boolean =
+        host.length <= 253 && Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+").matches(host)
 
     fun hostOf(address: String): String? {
         val text = address.trim()
@@ -113,6 +117,19 @@ fun warningWords(website: Boolean, block: Block, breakUntil: Long): Pair<String,
     else -> "Instagram is finished for today" to "It opens again at ${resetClock()}."
 }
 
+/**
+ * Whether the monitor counts as watching. With the screen off it rests for minutes on purpose, so there it only has to
+ * be alive; with the screen on it must have looked recently.
+ */
+fun isWatching(running: Boolean, screenOn: Boolean, lookedAgoMs: Long): Boolean = running && (!screenOn || lookedAgoMs in 0..WATCHING_MS)
+
+const val WATCHING_MS = 150_000L
+
+/** Today's time in whole minutes, the way it is shown. Used and left are rounded together, so they always add up to the limit. */
+fun shownUsedMs(usedMs: Long): Long = usedMs.coerceAtLeast(0) / MINUTE_MS * MINUTE_MS
+
+fun shownLeftMs(usedMs: Long, limits: Limits): Long = (limits.dailyMs - shownUsedMs(usedMs)).coerceAtLeast(0)
+
 /** A reminder as the paragraphs its writer typed. */
 fun paragraphs(text: String): List<String> = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -120,9 +137,13 @@ fun paragraphs(text: String): List<String> = text.split('\n').map { it.trim() }.
 data class Session(val usedMs: Long, val breakUntil: Long)
 
 object LimitPolicy {
-    /** A day lock lasts until the next reset, even if usage history later becomes unreadable. */
-    fun isDayOver(usedMs: Long, lockedDay: String?, today: String, limits: Limits): Boolean =
-        lockedDay == today || usedMs >= limits.dailyMs
+    /**
+     * Whether today gets its day lock now. Once set, the lock lasts until the next reset, even if the usage history later
+     * becomes unreadable. Time that was read just before the reset belongs to [usageDay], which is then yesterday, and
+     * must not lock the new day.
+     */
+    fun locksToday(usedMs: Long, usageDay: LocalDate, today: LocalDate, limits: Limits): Boolean =
+        usageDay == today && usedMs >= limits.dailyMs
 
     /**
      * Splits today's use into sessions. Closing Instagram for less than a break continues the same session. A full session

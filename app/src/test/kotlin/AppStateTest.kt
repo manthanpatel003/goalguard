@@ -42,6 +42,28 @@ class AppStateTest {
     }
 
     @Test fun `every permission explains itself`() {
-        for (s in SetupStep.entries) for (t in listOf(s.label, s.why, s.without, s.action)) assertTrue("$s", t.isNotBlank())
+        for (s in SetupStep.entries) for (t in listOf(s.label, s.why, s.without, s.action, s.on, s.off)) assertTrue("$s", t.isNotBlank())
+    }
+
+    @Test fun `on and off are said as whole sentences, never glued to a label`() {
+        for (s in SetupStep.entries) {
+            assertNotEquals("$s", s.on, s.off)
+            for (t in listOf(s.on, s.off)) assertFalse("$s: $t", t.endsWith("."))
+        }
+        assertEquals("Notifications are off", SetupStep.NOTIFICATIONS.off)
+        assertEquals("GoalGuard can't be stopped now", SetupStep.ADMIN.on)
+    }
+
+    @Test fun `the words for today add up to the limit`() {
+        val min = 60_000L
+        val state = AppState(usedMs = 17 * min + 30_000)
+        assertEquals("17 min" to "43 min", state.usedText to state.leftText)
+        assertEquals("0 min", state.copy(block = Block.DAY).leftText)
+        assertEquals("1 h" to "0 min", AppState(usedMs = 60 * min + 5).let { it.usedText to it.leftText })
+    }
+
+    @Test fun `blocking that is paused is still switched on`() {
+        val paused = AppState(filtered = true, filterPaused = true)
+        assertTrue(paused.filterOn)
     }
 }

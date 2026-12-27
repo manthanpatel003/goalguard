@@ -11,8 +11,8 @@ android {
         applicationId = "com.goalguard.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.5.1"
     }
     // A release is signed with the project's own key when the GOALGUARD_ variables are set (docs/RELEASING.md).
     // Without them it is signed like a debug build: it installs, but cannot update an app signed with another key.
@@ -27,10 +27,15 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 removes the code and resources the app never uses: the APK is about a tenth of the size and starts faster.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
+    // Android Lint must stay clean. What it is told not to report, and why, is in lint.xml.
+    lint { lintConfig = file("lint.xml") }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

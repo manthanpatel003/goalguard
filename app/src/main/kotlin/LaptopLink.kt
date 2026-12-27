@@ -72,6 +72,8 @@ data class PhoneStatus(
     /** owner, filter, guard or basic. */
     val mode: String,
     val filter: String?,
+    /** Website blocking is switched on but has stepped aside on the network the phone is on, to keep its internet working. */
+    val paused: Boolean,
     val admin: Boolean,
     val missing: List<String>,
     val message: String,
@@ -86,7 +88,7 @@ data class PhoneStatus(
         "resetHour" to "$RESET_HOUR", "usedMs" to "$usedMs", "sessionUsedMs" to "$sessionUsedMs", "inUse" to "$inUse",
         "block" to jsonText(block.name), "breakUntil" to "$breakUntil", "resetAt" to "$resetAt",
         "counting" to "$counting", "watching" to "$watching", "mode" to jsonText(mode),
-        "filter" to (filter?.let(::jsonText) ?: "null"), "admin" to "$admin",
+        "filter" to (filter?.let(::jsonText) ?: "null"), "paused" to "$paused", "admin" to "$admin",
         "missing" to missing.joinToString(",", "[", "]", transform = ::jsonText),
         "message" to jsonText(message),
         "week" to (week?.joinToString(",", "[", "]") { it?.toString() ?: "null" } ?: "null"),

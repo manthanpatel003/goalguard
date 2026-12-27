@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.DeviceFontFamilyName
@@ -27,7 +28,6 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.goalguard.app.paragraphs
 
 private val Poster = FontFamily(Font(DeviceFontFamilyName("sans-serif-condensed"), FontWeight.Black))
@@ -50,8 +50,10 @@ fun InterventionScreen(title: String, message: String, action: String, shock: Sh
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
         val wide = maxWidth > maxHeight
-        // A long reminder gets more of the screen, so its last line needs less scrolling.
-        val artHeight = maxHeight * if (message.length > 220) 0.34f else 0.44f
+        // A long reminder gets more of the screen, so its last line needs less scrolling. On a short screen or with
+        // large text the picture gives way further: the owner's own words are what must be seen without scrolling.
+        val tight = maxHeight < 620.dp || LocalDensity.current.fontScale >= 1.3f
+        val artHeight = maxHeight * when { tight -> 0.26f; message.length > 220 -> 0.34f; else -> 0.44f }
         val art: @Composable (Modifier) -> Unit = { m ->
             Picture(shock, m.graphicsLayer { scaleX = slam.value; scaleY = slam.value })
         }
@@ -89,9 +91,11 @@ private fun Words(title: String, detail: String?, line: String, message: String,
                 Text(title, style = MaterialTheme.typography.titleMedium, color = Bone)
                 if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = BoneDim)
             }
+            // The poster line is already huge, so very large text settings stop growing it at 1.3 times.
+            val poster = with(LocalDensity.current) { (46.dp * minOf(fontScale, 1.3f)).toSp() }
             Text(
                 line.uppercase(), Modifier.semantics { heading(); contentDescription = line }, color = BloodText,
-                style = TextStyle(fontFamily = Poster, fontWeight = FontWeight.Black, fontSize = 46.sp, lineHeight = 46.sp),
+                style = TextStyle(fontFamily = Poster, fontWeight = FontWeight.Black, fontSize = poster, lineHeight = poster),
             )
             // The owner's own words. A short reminder is set large; in a long one the first line leads.
             val parts = paragraphs(message)

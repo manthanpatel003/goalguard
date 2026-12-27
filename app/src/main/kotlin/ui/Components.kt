@@ -226,14 +226,12 @@ fun SetupSteps(missing: List<SetupStep>, tried: Set<SetupStep>, onBegin: (SetupS
         for (step in SetupStep.entries) {
             val done = step !in missing
             val expanded = step == open
-            Column(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                    .then(if (!done && !expanded) Modifier.clickable(onClickLabel = "Show details", role = Role.Button) { chosen = step } else Modifier),
-            ) {
+            Column(Modifier.fillMaxWidth()) {
+                // The heading is the one thing to tap and to read aloud: its name, on or off, and what a tap does.
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) {
-                        stateDescription = if (done) "On" else "Off"
-                    },
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .then(if (!done && !expanded) Modifier.clickable(onClickLabel = "Show details", role = Role.Button) { chosen = step } else Modifier)
+                        .heightIn(min = 56.dp).semantics(mergeDescendants = true) { stateDescription = if (done) "On" else "Off" },
                     Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
                 ) {
                     if (done) Icon(Icons.Rounded.CheckCircle, null, tint = statusColors.success)
@@ -306,7 +304,7 @@ fun Stats(vararg stats: Pair<String, String>, modifier: Modifier = Modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.titleLarge)
     }
-    if (LocalDensity.current.fontScale > 1.3f) Column(modifier.fillMaxWidth(), Arrangement.spacedBy(Space.s)) {
+    if (LocalDensity.current.fontScale >= 1.3f) Column(modifier.fillMaxWidth(), Arrangement.spacedBy(Space.s)) {
         for ((label, value) in stats) Stat(label, value, Modifier)
     } else Row(modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m)) {
         for ((label, value) in stats) Stat(label, value, Modifier.weight(1f))

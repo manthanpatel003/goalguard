@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android Lint is told not to report, each with its reason. Everything else must stay clean. -->
+<lint>
+    <!-- Library versions are pinned on purpose and raised together, by hand, after testing on a phone. -->
+    <issue id="GradleDependency" severity="ignore" />
+
+    <!-- A Play Store rule, and GoalGuard is not on the Play Store. It asks to be left out of battery optimisation so
+         Android does not stop the monitor, and the app says why before it asks. -->
+    <issue id="BatteryLife" severity="ignore" />
+
+    <!-- Widget text is sized in dp. A widget's cell cannot grow with the phone's font size, so sp text would be cut. -->
+    <issue id="SpUsage">
+        <ignore path="src/main/res/layout/usage_widget.xml" />
+        <ignore path="src/main/res/layout/usage_widget_preview.xml" />
+        <ignore path="src/main/res/layout/week_widget.xml" />
+        <ignore path="src/main/res/layout/week_widget_preview.xml" />
+    </issue>
+
+    <!-- The two widget previews are wider than an icon by nature. They are only drawn in the widget picker. -->
+    <issue id="VectorRaster">
+        <ignore path="src/main/res/drawable/strip_preview.xml" />
+        <ignore path="src/main/res/drawable/week_preview.xml" />
+    </issue>
+</lint>

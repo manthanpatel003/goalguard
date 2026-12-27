@@ -58,7 +58,7 @@ fun OnboardingScreen(
                         "GoalGuard stops you after five minutes, and after one hour in a day. It reminds you what you're working for. At 3 AM the hour starts fresh.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    Supporting("Everything stays on this phone. There is no account.")
+                    Supporting("No account and no server. GoalGuard itself has no internet access.")
                 }
                 1 -> {
                     Title("What should stop you?")
