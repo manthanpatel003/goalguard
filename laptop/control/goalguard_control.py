@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 PACKAGE = "com.goalguard.app"
 RECEIVER = PACKAGE + "/.LaptopReceiver"
 ADMIN = PACKAGE + "/.AdminReceiver"

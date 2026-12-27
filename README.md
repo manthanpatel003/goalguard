@@ -95,8 +95,8 @@ so a computer can always take GoalGuard off again. [SECURITY.md](SECURITY.md) ex
 Every release lists the SHA-256 checksum of its files in `SHA256SUMS.txt`.
 
     sha256sum -c --ignore-missing SHA256SUMS.txt       # Linux
-    shasum -a 256 GoalGuard-Control-0.5.1.zip          # Mac, then compare by eye
-    Get-FileHash GoalGuard-Control-0.5.1.zip           # Windows PowerShell, then compare by eye
+    shasum -a 256 GoalGuard-Control-0.5.2.zip          # Mac, then compare by eye
+    Get-FileHash GoalGuard-Control-0.5.2.zip           # Windows PowerShell, then compare by eye
 
 ### Updating
 

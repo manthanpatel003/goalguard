@@ -2,7 +2,9 @@
 
 All notable changes, newest first. What a version means for someone using it comes before what changed inside.
 
-## Unreleased
+## 0.5.2
+
+One small fix to website blocking, found by a review of 0.5.1 after it was published.
 
 ### Fixed
 - A network joined in the seconds before the screen was switched on could lose website blocking for about a minute,

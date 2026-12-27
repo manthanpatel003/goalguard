@@ -39,7 +39,7 @@ class LaptopLinkTest {
     }
 
     private val sample = PhoneStatus(
-        version = "0.5.1", now = now, limits = Limits(60, 5, 30), usedMs = 1_020_000, sessionUsedMs = 132_000, inUse = true,
+        version = "0.5.2", now = now, limits = Limits(60, 5, 30), usedMs = 1_020_000, sessionUsedMs = 132_000, inUse = true,
         block = Block.BREAK, breakUntil = 1_767_980_000_000, resetAt = 1_768_014_000_000, counting = true, watching = true,
         mode = "filter", filter = "family.cloudflare-dns.com", paused = false, admin = true, missing = listOf("BATTERY"),
         message = "He said \"stop\".\nNow, caf\u00e9.", week = listOf(null, 38, 47, 63, 41, 52, 17), error = null,
