@@ -263,6 +263,12 @@ class FilterFallback {
     /** Networks the phone has moved away from while blocking was aside on them, until their next try is due. */
     private val aside = HashMap<Any, Net>()
 
+    /**
+     * Networks the phone left while their internet was gone with blocking on, and when it went. Kept for
+     * [SETTLE_MS]: coming back sooner, blocking would cost such a network its internet whatever it is like.
+     */
+    private val wentAt = HashMap<Any, Long>()
+
     /** When blocking last came back on, on whichever network. For a moment after that Android's word can be out of date. */
     private var onAt = 0L
 
@@ -300,15 +306,26 @@ class FilterFallback {
                     }
                 }
             }
-            if (net.relaxed) aside[old] = net
+            val goneAt = net.goneAt
+            if (net.relaxed) aside[old] = net else if (net.lost && goneAt != null) wentAt[old] = goneAt
         }
         // A network whose next try has come due starts clean.
         aside.values.removeAll { (it.at ?: 0L) <= now }
+        wentAt.values.removeAll { now - it >= SETTLE_MS }
         this.id = id
         this.rank = rank
         val known = id?.let(aside::remove)
+        val went = id?.let(wentAt::remove)
         net = known ?: Net()
         when {
+            // The internet went here less than a minute ago with blocking on, and the phone left before blocking had
+            // stepped aside. Android does not look at the blocking service again before that minute is over, so
+            // blocking stays aside here until then.
+            known == null && wasAside && went != null -> {
+                net.relaxed = true
+                net.goneAt = went
+                net.at = went + SETTLE_MS
+            }
             // Nothing is held against this network. If blocking was aside where the phone came from, it comes back on by
             // the move itself, and if the internet works here now, losing it soon will be a sign.
             known == null -> if (wasAside) {
@@ -396,6 +413,7 @@ class FilterFallback {
             it.met = old.met
         }
         aside.clear()
+        wentAt.clear()
     }
 
     /**

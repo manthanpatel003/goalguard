@@ -934,6 +934,76 @@ class FilterFallbackTest {
         assertTrue(f.relaxed)
     }
 
+    @Test fun `coming back within the minute to a network whose internet went does not cost it a refusal`() {
+        // Mobile data with nothing wrong with it. The blocking service cannot be reached for a moment.
+        connect("mobile", true)
+        later(200_000)
+        verdict(false)
+        val went = now
+        // A Wi-Fi without internet takes the phone before blocking has stepped aside, and blocking steps aside there.
+        later(1_000)
+        connect("wifi", false)
+        assertEquals(PATIENCE_MS, waitOut())
+        assertTrue(f.relaxed)
+        // Back on mobile data, 22 seconds after its internet went. Blocking would cost it the internet again.
+        later(1_000)
+        connect("mobile", true)
+        assertTrue("blocking waits for the minute to be over", f.relaxed)
+        assertEquals(went + SETTLE_MS, f.at)
+        waitOut()
+        assertFalse(f.relaxed)
+        // It holds, and nothing was held against mobile data: a later loss gets the long wait.
+        later(HELD_MS + PATIENCE_MS)
+        verdict(false)
+        assertEquals(PATIENCE_MS, waitOut())
+        verdict(true)
+        assertEquals("no refusal was counted", now + soon(), f.at)
+    }
+
+    @Test fun `coming back after the minute turns blocking on with the move, as before`() {
+        connect("mobile", true)
+        later(200_000)
+        verdict(false)
+        later(1_000)
+        connect("wifi", false)
+        waitOut()
+        later(SETTLE_MS)
+        connect("mobile", true)
+        assertFalse(f.relaxed)
+        assertNull(f.at)
+    }
+
+    @Test fun `a network that got its internet back before the phone left is not made to wait`() {
+        connect("mobile", true)
+        later(200_000)
+        verdict(false)
+        later(3_000)
+        verdict(true)
+        later(1_000)
+        connect("wifi", false)
+        waitOut()
+        assertTrue(f.relaxed)
+        later(1_000)
+        connect("mobile", true)
+        assertFalse("its internet came back with blocking on, so blocking works there", f.relaxed)
+    }
+
+    @Test fun `turning blocking off and on forgets the networks whose internet went`() {
+        connect("mobile", true)
+        later(200_000)
+        verdict(false)
+        later(1_000)
+        connect("wifi", false)
+        waitOut()
+        f.forget()
+        f.turnedOn(now)
+        waitOut()
+        assertTrue(f.relaxed)
+        later(1_000)
+        connect("mobile", true)
+        assertFalse(f.relaxed)
+    }
+
     @Test fun `the screen coming on gives a new connection its full wait back`() {
         connect(works = true)
         f.screenOff(now)
