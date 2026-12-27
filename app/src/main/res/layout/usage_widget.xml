@@ -18,7 +18,10 @@
     <!-- One block for each session of the day. Filled blocks are still left, as in the app. -->
     <ImageView android:id="@+id/strip" android:layout_width="match_parent" android:layout_height="8dp"
         android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end"
-        android:text="" android:textColor="#D5E3DE" android:textSize="13dp" />
+    <!-- Shrinks before it is cut off: "Break until 10:58 AM" has to fit the narrowest widget. -->
+    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="18dp"
+        android:layout_marginTop="1dp" android:autoSizeMaxTextSize="13dp" android:autoSizeMinTextSize="9dp"
+        android:autoSizeTextType="uniform" android:ellipsize="end" android:gravity="center_vertical"
+        android:includeFontPadding="false" android:maxLines="1"
+        android:text="" android:textColor="#D5E3DE" />
 </LinearLayout>

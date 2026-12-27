@@ -70,7 +70,10 @@ class UsageReader(context: Context) {
         return Usage(spans.sumOf { it.last - it.first }, tracker.inForeground, mergeSpans(seen, saved, start - LOOKBACK_MS, now), day)
     }
 
-    /** The last seven days, oldest first, worked out from Android's own records. Nothing is saved. */
+    /**
+     * The last seven days, oldest first, worked out from Android's own records. Nothing is saved. Today also counts what
+     * GoalGuard saved itself, so its bar never shows less than today's total after a sudden switch-off.
+     */
     fun week(now: Long = System.currentTimeMillis()): List<DayUsage> {
         val today = goalDay()
         val days = (6L downTo 0L).map(today::minusDays)
@@ -84,7 +87,13 @@ class UsageReader(context: Context) {
             first = minOf(first, e.timeStamp)
             toAppEvent(e)?.let { event -> trackers.forEach { it.add(event) } }
         }
-        return days.mapIndexed { i, day -> DayUsage(day, if (startOfDay(day) >= first || day == today) trackers[i].usedMs(now) else null) }
+        return days.mapIndexed { i, day ->
+            DayUsage(day, when {
+                day == today -> mergeSpans(trackers[i].spans(now), store.spans, startOfDay(day), now).sumOf { it.last - it.first }
+                startOfDay(day) >= first -> trackers[i].usedMs(now)
+                else -> null
+            })
+        }
     }
 
     private fun findHome(): String? = context.packageManager.resolveActivity(

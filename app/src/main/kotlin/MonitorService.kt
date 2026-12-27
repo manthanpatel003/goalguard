@@ -103,8 +103,9 @@ class Monitor(private val context: Context, private val woken: Boolean, private 
             lookedAt = now
             timing = awake && usage.inForeground
             rest = LimitPolicy.restMs(timing, block != Block.NONE, left, awake, woken, suspends)
-            // Instagram returns on time after a break.
-            if (block == Block.BREAK && awake) rest = minOf(rest, (store.breakUntil - now).coerceAtLeast(500))
+            // Instagram returns on time after a break. Under the full lock also with the screen off: a shut Instagram
+            // shows no notifications, and the break must not last until the phone is next picked up.
+            if (block == Block.BREAK && (awake || suspends)) rest = minOf(rest, (store.breakUntil - now).coerceAtLeast(500))
             if (timing && block != Block.NONE) intervene()
         } catch (e: RuntimeException) {
             Log.e(TAG, "Monitor check failed", e) // The last look goes stale, which Home and the laptop report.

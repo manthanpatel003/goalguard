@@ -45,6 +45,16 @@ class RulesTest {
         assertEquals("a.b", DomainRules.hostOf("view-source+x.y-z://a.b/c"))
     }
 
+    @Test fun `a word in front of the scheme does not hide the host`() {
+        for (a in listOf("view-source:https://www.instagram.com/", "blob:https://pornhub.com/1b2c-3d", "VIEW-SOURCE:HTTP://Instagram.com")) {
+            assertTrue(a, DomainRules.isBlockedAddress(a))
+        }
+        for (a in listOf("view-source:https://example.org/?u=instagram.com", "pornhub.com.example.org:8080/", "about:blank", "chrome://settings")) {
+            assertFalse(a, DomainRules.isBlockedAddress(a))
+        }
+        assertEquals("example.com", DomainRules.hostOf("example.com:8080/https://instagram.com"))
+    }
+
     private val limits = Limits()
 
     @Test fun `defaults are one hour a day and five minutes at a time`() {
@@ -249,7 +259,22 @@ class RulesTest {
         assertEquals(2 * min, t.usedMs(2 * min))
     }
 
-    @Test fun `time before midnight is excluded`() {
+    @Test fun `Instagram left open across the reset is one session, and the day counts only its own part`() {
+        val day = 24 * 60 * min
+        val limits = Limits(dailyMin = 60, sessionMin = 5, breakMin = 10)
+        // Opened four minutes before the day starts and still open three minutes into it.
+        val now = day + 3 * min
+        fun spans(from: Long) = ForegroundTracker(from).apply { add(AppEvent(day - 4 * min, EventKind.RESUMED, "Main")) }.spans(now)
+        val today = mergeSpans(spans(day - 6 * 60 * min), emptyList(), day, now)
+        assertEquals("the new day has three minutes", 3 * min, today.sumOf { it.last - it.first })
+        // The session rule is given the hours before the day as well, as UsageReader does.
+        val session = LimitPolicy.session(mergeSpans(spans(day - 6 * 60 * min), today, day - 6 * 60 * min, now), now, limits)
+        assertEquals("the break began a minute into the day, after five minutes in all", day + min + limits.breakMs, session.breakUntil)
+        // Looking at the day alone would have started a new session at the reset, with two more minutes to go.
+        assertEquals(Session(3 * min, 0), LimitPolicy.session(today, now, limits))
+    }
+
+    @Test fun `time before the tracker's start is not counted`() {
         val t = ForegroundTracker(100 * min)
         t.add(AppEvent(98 * min, EventKind.RESUMED, "Main"))
         assertEquals(0, t.usedMs(99 * min))

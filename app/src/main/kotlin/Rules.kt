@@ -55,12 +55,13 @@ object DomainRules {
     fun hostOf(address: String): String? {
         val text = address.trim()
         if (text.isEmpty() || text.any { it.isWhitespace() }) return null
-        // Only a scheme at the very start is one. A "://" further on belongs to the page's own address.
+        // Only a scheme at the very start is one, with or without a word like "view-source:" in front of it. A "://"
+        // further on belongs to the page's own address.
         val authority = text.replaceFirst(SCHEME, "").takeWhile { it !in "/?#" }
         return authority.substringAfterLast('@').substringBefore(':').takeIf { '.' in it }
     }
 
-    private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+    private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*:)?[A-Za-z][A-Za-z0-9+.-]*://")
 
     private fun matches(host: String, domains: List<String>): Boolean {
         val h = host.trim().trimEnd('.').lowercase()
