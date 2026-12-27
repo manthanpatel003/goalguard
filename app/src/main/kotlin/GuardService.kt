@@ -1,6 +1,7 @@
 package com.goalguard.app
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -197,6 +198,8 @@ class GuardService : AccessibilityService() {
         private const val CLOSE_TAB = "Close tab" // Menu text of Chrome and Brave in English. Other languages use the fallback.
         private val TAB_BUTTONS = listOf("tab_switcher_button", "bottom_tab_switcher_button")
 
+        // Android keeps one instance for as long as the access is on. Cleared in onUnbind and onDestroy.
+        @SuppressLint("StaticFieldLeak")
         @Volatile private var instance: GuardService? = null
         val running: Boolean get() = instance != null
 

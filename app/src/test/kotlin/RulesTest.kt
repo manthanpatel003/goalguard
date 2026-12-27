@@ -33,6 +33,28 @@ class RulesTest {
         assertTrue(DomainRules.isBlockedAddress("https://www.instagram.com/reels/"))
     }
 
+    @Test fun `only a scheme at the start of an address is a scheme`() {
+        // An address can carry "://" further on, and the host is still the one in front.
+        for (a in listOf("instagram.com/?x=://example.org", "pornhub.com/view?next=https://example.org/", "https://www.instagram.com/#://a.b", "HTTPS://Instagram.com/")) {
+            assertTrue(a, DomainRules.isBlockedAddress(a))
+        }
+        for (a in listOf("example.com/?next=https://instagram.com/", "https://example.org/share?u=http://pornhub.com", "example.com/#://instagram.com")) {
+            assertFalse(a, DomainRules.isBlockedAddress(a))
+        }
+        assertEquals("example.com", DomainRules.hostOf("example.com/a?b=c://d.e"))
+        assertEquals("a.b", DomainRules.hostOf("view-source+x.y-z://a.b/c"))
+    }
+
+    @Test fun `a word in front of the scheme does not hide the host`() {
+        for (a in listOf("view-source:https://www.instagram.com/", "blob:https://pornhub.com/1b2c-3d", "VIEW-SOURCE:HTTP://Instagram.com")) {
+            assertTrue(a, DomainRules.isBlockedAddress(a))
+        }
+        for (a in listOf("view-source:https://example.org/?u=instagram.com", "pornhub.com.example.org:8080/", "about:blank", "chrome://settings")) {
+            assertFalse(a, DomainRules.isBlockedAddress(a))
+        }
+        assertEquals("example.com", DomainRules.hostOf("example.com:8080/https://instagram.com"))
+    }
+
     private val limits = Limits()
 
     @Test fun `defaults are one hour a day and five minutes at a time`() {
@@ -41,11 +63,78 @@ class RulesTest {
         for (bad in listOf(Limits(0), Limits(60, 0), Limits(10, 11), Limits(60, 5, 0), Limits(1441))) assertNotNull("$bad", bad.problem)
     }
 
-    @Test fun `day ends exactly at the daily limit and stays over that day only`() {
-        assertFalse(LimitPolicy.isDayOver(60 * min - 1, null, "2026-01-02", limits))
-        assertTrue(LimitPolicy.isDayOver(60 * min, null, "2026-01-02", limits))
-        assertTrue(LimitPolicy.isDayOver(0, "2026-01-02", "2026-01-02", limits))
-        assertFalse(LimitPolicy.isDayOver(0, "2026-01-01", "2026-01-02", limits))
+    @Test fun `day ends exactly at the daily limit`() {
+        val today = LocalDate.of(2026, 1, 2)
+        assertFalse(LimitPolicy.locksToday(60 * min - 1, today, today, limits))
+        assertTrue(LimitPolicy.locksToday(60 * min, today, today, limits))
+        assertTrue(LimitPolicy.locksToday(90 * min, today, today, limits))
+    }
+
+    @Test fun `a full yesterday read at the stroke of the reset does not lock the new day`() {
+        val today = LocalDate.of(2026, 1, 2)
+        assertFalse(LimitPolicy.locksToday(60 * min, today.minusDays(1), today, limits))
+        assertFalse(LimitPolicy.locksToday(60 * min, today.plusDays(1), today, limits))
+    }
+
+    @Test fun `a session and its break under other limits`() {
+        val s = 100 * min
+        val long = Limits(dailyMin = 120, sessionMin = 20, breakMin = 30)
+        // 25 minutes in one go: the first 20 are the session, the break starts there, and the rest was a try during it.
+        assertEquals(Session(20 * min, s + 50 * min), LimitPolicy.session(listOf(s..s + 25 * min), s + 25 * min, long))
+        // The same stretch under tighter limits has already been through two sessions and two breaks.
+        val short = Limits(dailyMin = 60, sessionMin = 5, breakMin = 5)
+        assertEquals(Session(5 * min, s + 20 * min), LimitPolicy.session(listOf(s..s + 18 * min), s + 18 * min, short))
+        assertEquals(Session(0, 0), LimitPolicy.session(emptyList(), s, long))
+        assertEquals("nothing today yet", Session(0, 0), LimitPolicy.session(emptyList(), 0, limits))
+    }
+
+    @Test fun `a break lasts exactly as long as it says`() {
+        assertTrue(LimitPolicy.isOnBreak(10 * min, 10 * min - 1, limits))
+        assertTrue("its first moment", LimitPolicy.isOnBreak(10 * min, 0, limits))
+        assertFalse("its last moment has passed", LimitPolicy.isOnBreak(10 * min, 10 * min, limits))
+        assertFalse("no break was ever set", LimitPolicy.isOnBreak(0, 5 * min, limits))
+        assertFalse("longer than a break can be", LimitPolicy.isOnBreak(10 * min + 1, 0, limits))
+    }
+
+    @Test fun `the monitor counts as watching while it is alive and has looked`() {
+        assertTrue(isWatching(running = true, screenOn = true, lookedAgoMs = 0))
+        assertTrue(isWatching(running = true, screenOn = true, lookedAgoMs = WATCHING_MS))
+        assertFalse("stuck", isWatching(running = true, screenOn = true, lookedAgoMs = WATCHING_MS + 1))
+        assertFalse("a clock set back", isWatching(running = true, screenOn = true, lookedAgoMs = -1))
+        assertTrue("with the screen off it rests for minutes on purpose", isWatching(running = true, screenOn = false, lookedAgoMs = 20 * min))
+        assertFalse("closed by the phone", isWatching(running = false, screenOn = false, lookedAgoMs = 0))
+        assertFalse(isWatching(running = false, screenOn = true, lookedAgoMs = 0))
+        assertTrue("the longest rest with the screen on is well inside the limit", LimitPolicy.restMs(false, false, 60 * min, true, woken = true) < WATCHING_MS)
+    }
+
+    @Test fun `used and left are shown in whole minutes that add up`() {
+        for (used in listOf(0L, 1L, 30_000L, 17 * min + 30_000, 59 * min + 59_999, 60 * min)) {
+            assertEquals("$used", limits.dailyMs, shownUsedMs(used) + shownLeftMs(used, limits))
+        }
+        assertEquals(17 * min, shownUsedMs(17 * min + 59_999))
+        assertEquals(43 * min, shownLeftMs(17 * min + 59_999, limits))
+        assertEquals("over the limit leaves nothing", 0, shownLeftMs(75 * min, limits))
+        assertEquals(0, shownUsedMs(-5))
+    }
+
+    @Test fun `only a real host name can be the blocking service`() {
+        for (ok in listOf("family.cloudflare-dns.com", "dns.example", "a.b", "x1.y-2.example.org", "a".repeat(63) + ".example")) {
+            assertTrue(ok, DomainRules.isDnsHost(ok))
+        }
+        val tooLong = (1..50).joinToString(".") { "label" }
+        for (bad in listOf("", "localhost", "Family.Cloudflare-DNS.com", "a..b", ".a.b", "a.b.", "-a.b", "a-.b", "a b.c", "a.b;reboot", "1.1.1.1 x",
+            "https://dns.example", "dns.example/x", "a".repeat(64) + ".example", tooLong)) {
+            assertFalse(bad, DomainRules.isDnsHost(bad))
+        }
+        assertTrue(tooLong.length > 253)
+    }
+
+    @Test fun `the host is read out of whatever the address bar holds`() {
+        assertEquals("example.com", DomainRules.hostOf("example.com"))
+        assertEquals("example.com", DomainRules.hostOf("  https://example.com/a/b?c#d  "))
+        assertEquals("example.com", DomainRules.hostOf("http://user:pw@example.com:8080/x"))
+        assertEquals("sub.example.com", DomainRules.hostOf("sub.example.com?q=other.org"))
+        for (none in listOf("", "   ", "two words", "localhost", "about:blank", "example")) assertNull(none, DomainRules.hostOf(none))
     }
 
     private fun session(now: Long, vararg spans: LongRange) = LimitPolicy.session(spans.toList(), now, limits)
@@ -83,13 +172,17 @@ class RulesTest {
         fun rest(inUse: Boolean = false, blocked: Boolean = false, left: Long = 5 * min, screenOn: Boolean = true, woken: Boolean = true) =
             LimitPolicy.restMs(inUse, blocked, left, screenOn, woken)
         assertEquals(min, rest())
-        assertEquals(5 * min, rest(screenOn = false))
+        assertEquals("with the screen off it waits for the screen", 60 * min, rest(screenOn = false))
+        assertEquals(60 * min, rest(inUse = true, blocked = true, screenOn = false))
         assertEquals(10_000, rest(inUse = true))
         assertEquals(1_250, rest(inUse = true, left = 1_200))
         assertEquals(200, rest(inUse = true, left = -5_000))
         assertEquals(1_000, rest(inUse = true, blocked = true))
         assertEquals(15_000, rest(woken = false))
         assertEquals(3_000, rest(woken = false, blocked = true))
+        assertEquals(4_000, rest(woken = false, left = 4_000))
+        assertEquals("a second left is not looked at every second", 3_000, rest(woken = false, left = 1_000))
+        assertEquals(3_000, rest(woken = false, left = -5_000))
     }
 
     @Test fun `as the phone's manager it rests longer but never past the limit`() {
@@ -97,7 +190,7 @@ class RulesTest {
             LimitPolicy.restMs(inUse, blocked, left, screenOn = true, woken = false, suspends = true)
         assertEquals(15_000, rest())
         assertEquals(4_000, rest(left = 4_000))
-        assertEquals(1_000, rest(left = 0))
+        assertEquals(3_000, rest(left = 0))
         assertEquals(min, rest(blocked = true))
         assertEquals(1_250, rest(inUse = true, left = 1_200))
     }
@@ -107,6 +200,26 @@ class RulesTest {
         assertEquals("Stop. Go home.", shorten("Stop. Go home. Close this now.", 20))
         assertEquals("think about…", shorten("think about your family", 15))
         assertTrue(shorten(DEFAULT_MESSAGE, 200).let { it.length <= 200 && it.endsWith(".") })
+    }
+
+    @Test fun `records that touch are one stretch, and ones outside the day are dropped`() {
+        assertEquals(listOf(5L..30L), mergeSpans(listOf(5L..20L), listOf(20L..30L), 0, 100))
+        assertEquals(listOf(5L..20L, 21L..30L), mergeSpans(listOf(5L..20L), listOf(21L..30L), 0, 100))
+        assertEquals(listOf(0L..100L), mergeSpans(listOf(-50L..40L, 40L..400L), emptyList(), 0, 100))
+        assertEquals(emptyList<LongRange>(), mergeSpans(listOf(5L..5L, 9L..3L), listOf(100L..200L), 0, 100))
+        assertEquals(emptyList<LongRange>(), mergeSpans(emptyList(), emptyList(), 0, 100))
+        assertEquals("three that overlap in a chain", listOf(1L..9L), mergeSpans(listOf(1L..4L, 6L..9L), listOf(3L..7L), 0, 100))
+    }
+
+    @Test fun `the day's start is three in the morning of that day, in every zone`() {
+        for (zone in listOf("Asia/Kolkata", "UTC", "America/New_York", "Pacific/Kiritimati").map(ZoneId::of)) {
+            val day = LocalDate.of(2026, 6, 15)
+            val start = startOfDay(day, zone)
+            assertEquals("$zone", 24 * 60 * min, startOfDay(day.plusDays(1), zone) - start)
+            val at = java.time.Instant.ofEpochMilli(start).atZone(zone).toLocalDateTime()
+            assertEquals("$zone", day, goalDay(at))
+            assertEquals("$zone", day.minusDays(1), goalDay(at.minusNanos(1)))
+        }
     }
 
     @Test fun `time Android forgot is still counted, and never twice`() {
@@ -146,11 +259,36 @@ class RulesTest {
         assertEquals(2 * min, t.usedMs(2 * min))
     }
 
-    @Test fun `time before midnight is excluded`() {
+    @Test fun `Instagram left open across the reset is one session, and the day counts only its own part`() {
+        val day = 24 * 60 * min
+        val limits = Limits(dailyMin = 60, sessionMin = 5, breakMin = 10)
+        // Opened four minutes before the day starts and still open three minutes into it.
+        val now = day + 3 * min
+        fun spans(from: Long) = ForegroundTracker(from).apply { add(AppEvent(day - 4 * min, EventKind.RESUMED, "Main")) }.spans(now)
+        val today = mergeSpans(spans(day - 6 * 60 * min), emptyList(), day, now)
+        assertEquals("the new day has three minutes", 3 * min, today.sumOf { it.last - it.first })
+        // The session rule is given the hours before the day as well, as UsageReader does.
+        val session = LimitPolicy.session(mergeSpans(spans(day - 6 * 60 * min), today, day - 6 * 60 * min, now), now, limits)
+        assertEquals("the break began a minute into the day, after five minutes in all", day + min + limits.breakMs, session.breakUntil)
+        // Looking at the day alone would have started a new session at the reset, with two more minutes to go.
+        assertEquals(Session(3 * min, 0), LimitPolicy.session(today, now, limits))
+    }
+
+    @Test fun `time before the tracker's start is not counted`() {
         val t = ForegroundTracker(100 * min)
         t.add(AppEvent(98 * min, EventKind.RESUMED, "Main"))
         assertEquals(0, t.usedMs(99 * min))
         assertEquals(2 * min, t.usedMs(102 * min))
+    }
+
+    @Test fun `a pause without a start, and a start still open, are both handled`() {
+        val t = ForegroundTracker(0)
+        t.add(AppEvent(min, EventKind.PAUSED, "Main"))
+        assertEquals(0, t.usedMs(5 * min))
+        assertEquals(emptyList<LongRange>(), t.spans(5 * min))
+        t.add(AppEvent(6 * min, EventKind.RESUMED, "Main"))
+        assertEquals(listOf(6 * min..8 * min), t.spans(8 * min))
+        assertEquals("a clock set back shows no time, not negative time", 0, t.usedMs(5 * min))
     }
 
     @Test fun `screen off stops the count`() {
@@ -188,6 +326,7 @@ class RulesTest {
         assertNull("uneven", Limits(60, 7, 10).sessionsPerDay)
         assertNull("one block says nothing", Limits(60, 60, 10).sessionsPerDay)
         assertNull("too many to draw", Limits(125, 5, 10).sessionsPerDay)
+        assertNull("limits that could never be saved do not crash the drawing", Limits(60, 0, 10).sessionsPerDay)
     }
 
     @Test fun `a wait is rounded up so it is never too early`() {
@@ -211,7 +350,7 @@ class RulesTest {
         assertEquals("Time for a break", title)
         assertTrue(detail, detail!!.startsWith("Instagram opens again at ") && detail.endsWith("."))
         assertEquals("Instagram is finished for today" to "It opens again at 3 AM.", warningWords(website = false, Block.DAY, 0))
-        assertEquals("a preview reads like the day's end", "Instagram is finished for today", warningWords(website = false, Block.NONE, 0).first)
+        assertEquals("a block that ended while the warning opened", "Instagram is finished for today", warningWords(website = false, Block.NONE, 0).first)
     }
 
     @Test fun `a reminder keeps its paragraphs and drops empty lines`() {

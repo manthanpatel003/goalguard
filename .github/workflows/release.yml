@@ -1,38 +1,49 @@
 name: Release
 
-# Push a tag such as v0.5.0 to publish that version. See docs/RELEASING.md.
+# Push a tag such as v0.5.1 to publish that version. See docs/RELEASING.md.
 on:
   push:
     tags: ['v*']
 
+# Only the release job may write, because its last step publishes the release.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
-      - name: The tag must match the app's version
+      - name: The tag, the app, the laptop program and the changelog must name the same version
         run: |
           version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $version in app/build.gradle.kts"
+          control=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' laptop/control/goalguard_control.py)
+          problem=""
+          [ "v$version" = "$GITHUB_REF_NAME" ] || problem="Tag $GITHUB_REF_NAME does not match versionName $version in app/build.gradle.kts"
+          [ "$control" = "$version" ] || problem="VERSION in laptop/control/goalguard_control.py is $control, the app is $version"
+          grep -qx "## $version" CHANGELOG.md || problem="CHANGELOG.md has no section '## $version'"
+          if [ -n "$problem" ]; then
+            echo "::error::$problem"
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Test
         run: |
-          chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest
+          ./gradlew :app:testDebugUnitTest :app:lintDebug
           python3 -m unittest discover -s laptop/control/tests
+          node --check laptop/control/web/app.js
 
       - name: Signing key
         env:
@@ -52,17 +63,45 @@ jobs:
           GOALGUARD_KEY_PASSWORD: ${{ secrets.GOALGUARD_KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease
 
+      - name: The app must not be able to use the internet
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          # Read first, then search: a check that could not read the APK must fail, not pass.
+          perms=$("$aapt2" dump permissions app/build/outputs/apk/release/app-release.apk)
+          if ! grep -q '^package: com.goalguard.app' <<<"$perms"; then
+            echo "::error::The permissions of the release APK could not be read."
+            exit 1
+          fi
+          if grep -q 'android.permission.INTERNET' <<<"$perms"; then
+            echo "::error::The release APK asks for the INTERNET permission. GoalGuard promises not to."
+            exit 1
+          fi
+
       - name: Package
         run: |
-          mkdir dist
+          mkdir -p dist pack/GoalGuard-Control
           cp app/build/outputs/apk/release/app-release.apk "dist/GoalGuard-$VERSION.apk"
-          # The laptop program, with the APK beside it so the page can install it.
-          cp "dist/GoalGuard-$VERSION.apk" laptop/control/GoalGuard.apk
-          (cd laptop && zip -r "../dist/GoalGuard-Control-$VERSION.zip" . -x '*__pycache__*' -x 'control/tests/*' -x 'control/settings.json')
+          # The laptop program in one folder, with the APK beside it so the page can install it.
+          cp -R laptop/. pack/GoalGuard-Control/
+          cp "dist/GoalGuard-$VERSION.apk" pack/GoalGuard-Control/control/GoalGuard.apk
+          cp LICENSE pack/GoalGuard-Control/LICENSE.txt
+          rm -rf pack/GoalGuard-Control/control/tests pack/GoalGuard-Control/control/settings.json pack/GoalGuard-Control/control/platform-tools
+          find pack -name '__pycache__' -prune -exec rm -rf {} +
+          chmod +x pack/GoalGuard-Control/goalguard-control.sh
+          (cd pack && zip -r -X "../dist/GoalGuard-Control-$VERSION.zip" GoalGuard-Control)
           (cd dist && sha256sum * > SHA256SUMS.txt)
           # This version's part of the changelog becomes the release notes.
           awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
-          printf '\n**Install:** unzip GoalGuard-Control, start it and follow its steps, or run `adb install -r -t GoalGuard-%s.apk`. The `-t` is needed; see the README.\n' "$VERSION" >> notes.md
+          {
+            printf '\n## Install\n\n'
+            printf 'Download **GoalGuard-Control-%s.zip**, unzip it, start it and follow its steps. The README has them in full.\n' "$VERSION"
+            printf 'With `adb` alone: `adb install -r -t GoalGuard-%s.apk`. The `-t` is needed.\n' "$VERSION"
+            if [ -z "$GOALGUARD_KEYSTORE" ]; then
+              printf '\n**Updating from an earlier version:** this build is signed with a one-time key, so Android will not install it over an older GoalGuard. '
+              printf 'In GoalGuard Control choose **Remove GoalGuard** first, then install this one. Your limits and reminder are set again in a minute.\n'
+            fi
+            printf '\n`SHA256SUMS.txt` lists the checksum of each file.\n'
+          } >> notes.md
 
       - name: Publish
         env:

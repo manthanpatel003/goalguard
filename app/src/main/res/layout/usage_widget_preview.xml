@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android shows before the widget is placed. Keep it the same as usage_widget.xml, with sample numbers. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="8dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:maxLines="1" android:ellipsize="end" android:text="@string/widget_today_title" android:textColor="#8FD3BF" android:textSize="13dp" />
+    <!-- Grows with the widget. -->
+    <TextView android:id="@+id/time" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:autoSizeMaxTextSize="44dp" android:autoSizeMinTextSize="14dp" android:autoSizeTextType="uniform"
+        android:gravity="center_vertical" android:includeFontPadding="false" android:maxLines="1"
+        android:text="@string/widget_sample_time" android:textColor="#FFFFFF" android:textStyle="bold" />
+    <!-- One block for each session of the day. Filled blocks are still left, as in the app. -->
+    <ImageView android:id="@+id/strip" android:layout_width="match_parent" android:layout_height="8dp"
+        android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/strip_preview" />
+    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="18dp"
+        android:layout_marginTop="1dp" android:autoSizeMaxTextSize="13dp" android:autoSizeMinTextSize="9dp"
+        android:autoSizeTextType="uniform" android:ellipsize="end" android:gravity="center_vertical"
+        android:includeFontPadding="false" android:maxLines="1"
+        android:text="@string/widget_sample_status" android:textColor="#D5E3DE" />
+</LinearLayout>

@@ -24,7 +24,10 @@ data class AppState(
     val missing: List<SetupStep> = emptyList(),
     val week: List<DayUsage> = emptyList(),
     val fullLock: Boolean = false,
+    /** The laptop turned website blocking on, the kind the phone does itself in nearly every app. */
     val filtered: Boolean = false,
+    /** That blocking has stepped aside on the network the phone is on, and comes back by itself. */
+    val filterPaused: Boolean = false,
     val error: String? = null,
     /** The moment this was read, so screens can count down without their own clock. */
     val now: Long = 0,
@@ -40,6 +43,10 @@ data class AppState(
 
     /** What is left of today's allowance. */
     val dayLeftMs: Long get() = if (block == Block.DAY) 0 else (limits.dailyMs - usedMs).coerceAtLeast(0)
+
+    /** The same in whole minutes, for words: used and left then add up to the limit. */
+    val usedText: String get() = formatDuration(shownUsedMs(usedMs))
+    val leftText: String get() = formatDuration(if (block == Block.DAY) 0 else shownLeftMs(usedMs, limits))
     val breakLeftMs: Long get() = if (block == Block.BREAK) (breakUntil - now).coerceAtLeast(0) else 0
 
     /** 0 at the start of a break, 1 when Instagram opens again. */
@@ -75,6 +82,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         while (true) {
             val now = System.currentTimeMillis()
             if (hasUsageAccess(app) && now - weekReadAt !in 0..WEEK_REFRESH_MS) {
+                // Today's time is on screen at once. The week takes a moment longer to read and follows.
+                if (weekReadAt == 0L) emit(read(reader, week, openedAt))
                 week = reader.week()
                 weekReadAt = now
             }
@@ -100,7 +109,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val saved = Photos.add(app, uris)
             _photos.value = Photos.list(app)
-            notify(if (saved == uris.size) "Added to your warning" else "Added $saved of ${uris.size}. GoalGuard keeps up to ${Photos.MAX}.")
+            notify(if (saved == uris.size) "Added to your reminder" else "Added $saved of ${uris.size}. GoalGuard keeps up to ${Photos.MAX}.")
         }
     }
 
@@ -133,14 +142,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             breakUntil = store.breakUntil,
             monitoring = when {
                 !access -> Monitoring.NEEDS_ACCESS
-                now - store.heartbeat in 0..HEARTBEAT_LIMIT_MS -> Monitoring.ACTIVE
+                isWatching(Monitor.isRunning, screenOn = true, now - Monitor.lookedAt) -> Monitoring.ACTIVE
                 now - openedAt in 0..START_GRACE_MS -> Monitoring.STARTING
                 else -> Monitoring.STOPPED
             },
             missing = SetupStep.entries.filterNot { it.isDone(app) },
             week = week.map { if (it.date == today) it.copy(usedMs = used) else it },
             fullLock = Enforcer.isDeviceOwner(app),
-            filtered = WebFilter.isOn(app),
+            filtered = WebFilter.isWanted(app),
+            filterPaused = WebFilter.isPaused(app),
             error = store.enforcementError,
             now = now,
             resetAt = startOfDay(today.plusDays(1)),
@@ -188,7 +198,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val WEEK_REFRESH_MS = 5 * 60_000L
-        const val HEARTBEAT_LIMIT_MS = 150_000L // The monitor looks at least once a minute while the screen is on.
         const val START_GRACE_MS = 5_000L
     }
 }

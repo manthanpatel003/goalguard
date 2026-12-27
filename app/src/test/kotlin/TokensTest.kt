@@ -14,7 +14,7 @@ class TokensTest {
     private fun hex(color: Color) = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
     @Test fun `web colours are the app's colours`() {
-        val css = web.readText()
+        val css = web.readText().substringBefore("@supports")
         val pairs = Regex("""--([a-z-]+): light-dark\((#[0-9A-F]{6}), (#[0-9A-F]{6})\);""").findAll(css)
             .associate { it.groupValues[1] to (it.groupValues[2] to it.groupValues[3]) }
         val fixed = Regex("""--([a-z-]+): (#[0-9A-F]{6});""").findAll(css).associate { it.groupValues[1] to it.groupValues[2] }
@@ -43,6 +43,20 @@ class TokensTest {
         for ((name, colors) in expected) assertEquals(name, hex(colors.first) to hex(colors.second), pairs[name])
         val warning = mapOf("ink" to Ink, "blood" to Blood, "blood-text" to BloodText, "bone" to Bone, "bone-dim" to BoneDim)
         assertEquals(warning.mapValues { hex(it.value) }, fixed)
+    }
+
+    /** Browsers without light-dark() read a second copy of the colours at the end of the file. */
+    @Test fun `older browsers get the same colours`() {
+        val css = web.readText().replace("\r\n", "\n")
+        val pairs = Regex("""--([a-z-]+): light-dark\((#[0-9A-F]{6}), (#[0-9A-F]{6})\);""").findAll(css)
+            .associate { it.groupValues[1] to (it.groupValues[2] to it.groupValues[3]) }
+        val blocks = Regex("""\{\n((?: +--[a-z-]+: #[0-9A-F]{6};\n)+)""").findAll(css.substringAfter("@supports")).map { block ->
+            Regex("""--([a-z-]+): (#[0-9A-F]{6});""").findAll(block.value).associate { it.groupValues[1] to it.groupValues[2] }
+        }.toList()
+        assertEquals("light, dark by the computer's setting, dark by request", 3, blocks.size)
+        assertEquals(pairs.mapValues { it.value.first }, blocks[0])
+        assertEquals(pairs.mapValues { it.value.second }, blocks[1])
+        assertEquals(pairs.mapValues { it.value.second }, blocks[2])
     }
 
     @Test fun `the project page uses the same file`() {

@@ -1,0 +1,9 @@
+# Keeps the workflows' actions current. The app's own libraries are raised by hand, together, after testing on a phone.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci

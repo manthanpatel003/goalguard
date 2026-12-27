@@ -18,42 +18,51 @@ enum class SetupStep(
     val without: String,
     val action: String,
     private val hint: String,
+    /** Whole sentences for the moment it is switched on, and for the notice while it is off. */
+    val on: String,
+    val off: String,
 ) {
     USAGE(
         "Instagram time",
         "Lets GoalGuard see how long Instagram is open. It never sees what you do inside it.",
         "Your Instagram time can't be counted.",
         "Allow usage access", "Switch on usage access for GoalGuard",
+        "Your Instagram time is being counted", "Your Instagram time isn't counted",
     ),
     OVERLAY(
         "Reminder over Instagram",
         "Lets your reminder open the moment your time is up.",
         "You only get a notification, which is easy to ignore.",
         "Allow on top", "Tap \"Appear on top\", then switch it on",
+        "Your reminder can open over Instagram", "Your reminder can't open over Instagram",
     ),
     NOTIFICATIONS(
         "Notifications",
         "A backup for when the full reminder can't open, and a warning if protection stops.",
         "You won't hear about it if protection stops.",
         "Allow notifications", "Switch on notifications for GoalGuard",
+        "Notifications are on", "Notifications are off",
     ),
     BATTERY(
         "Keep running",
         "Stops your phone from closing GoalGuard to save battery.",
         "Your phone may close GoalGuard, and the limit stops with it.",
         "Allow in background", "Tap Allow",
+        "GoalGuard will keep running", "Your phone may close GoalGuard",
     ),
     WEBSITES(
         "Website blocking",
         "Easiest from your laptop: GoalGuard Control turns it on with one click and never looks at your screen. On this phone it needs Accessibility access, which some banking and payment apps won't work with.",
         "Blocked websites can still open.",
         "Use Accessibility access", "Tap Installed apps, then GoalGuard, then switch it on. If it already looks on, switch it off first",
+        "Website blocking is on", "Website blocking is off",
     ),
     ADMIN(
         "Can't be stopped",
         "Turns off Android's Stop, Force stop and Uninstall buttons for GoalGuard. It can also turn the screen off, and gets no other control over your phone.",
         "One tap on Stop ends your limit and website blocking.",
         "Protect GoalGuard", "Scroll down and tap Activate",
+        "GoalGuard can't be stopped now", "GoalGuard can be stopped with one tap",
     );
 
     fun isDone(context: Context): Boolean = when (this) {
@@ -61,7 +70,8 @@ enum class SetupStep(
         OVERLAY -> Settings.canDrawOverlays(context) || Enforcer.isDeviceOwner(context)
         NOTIFICATIONS -> context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
         BATTERY -> context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
-        WEBSITES -> GuardService.running || Enforcer.isDeviceOwner(context) || WebFilter.isOn(context)
+        // Blocking that is paused on one network is still switched on: it comes back by itself.
+        WEBSITES -> GuardService.running || Enforcer.isDeviceOwner(context) || WebFilter.isWanted(context)
         ADMIN -> Enforcer.isAdmin(context)
     }
 

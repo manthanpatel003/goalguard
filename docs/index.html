@@ -4,17 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GoalGuard: a limit on Instagram you cannot argue with</title>
-<meta name="description" content="GoalGuard keeps your Instagram time to the limit you set, blocks adult websites, and shows you your own words when your time is up. It runs only on your phone. No account, no server.">
-<link rel="icon" href="assets/mark.svg">
+<meta name="description" content="A free Android app that holds Instagram to your own time limit and blocks adult websites. No account, no server. Limits are changed from your laptop, not on the phone.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6FAF7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1513" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://manthanpatel003.github.io/goalguard/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoalGuard">
+<meta property="og:title" content="GoalGuard: a limit on Instagram you cannot argue with">
+<meta property="og:description" content="Five minutes of Instagram, then your own words. A free Android app with no account and no server. Limits are changed from your laptop, not on the phone.">
+<meta property="og:url" content="https://manthanpatel003.github.io/goalguard/">
+<meta property="og:image" content="https://manthanpatel003.github.io/goalguard/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GoalGuard: five minutes of Instagram, then your own words. The app's Home screen and its warning screen.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="stylesheet" href="assets/tokens.css">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to the page</a>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="wrap top">
   <a class="brand" href="#main">
-    <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i class="spent"></i><i class="spent"></i></span>
+    <span class="mark" aria-hidden="true"><span></span><span></span><span></span><span class="spent"></span><span class="spent"></span></span>
     GoalGuard
   </a>
   <nav aria-label="On this page">
@@ -22,7 +38,8 @@
     <a href="#laptop">Laptop</a>
     <a href="#lock">Lock</a>
     <a href="#private">Privacy</a>
-    <a href="#get">Get it</a>
+    <a href="#questions">Questions</a>
+    <a class="always" href="#get">Get it</a>
   </nav>
 </header>
 
@@ -31,23 +48,24 @@
     <div class="wrap">
       <div>
         <h1>Five minutes of Instagram. Then your own words.</h1>
-        <p class="lead">GoalGuard keeps Instagram to the limit you set, blocks adult websites, and stops you with a reminder you wrote yourself. It runs only on your phone, and the limits can be changed only from your laptop.</p>
-        <div class="clock" id="clock">
-          <p class="label" id="clock-label">Left in this session</p>
-          <p class="numerals" id="clock-time">5:00</p>
-          <div class="bars" id="clock-bars" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
-          <p class="after" id="clock-after">This is what five minutes looks like. It started when you opened this page.</p>
-        </div>
+        <p class="lead">GoalGuard holds Instagram to the limit you set, blocks adult websites, and stops you with a reminder you wrote yourself. Nothing it records leaves your phone, and the limits are changed from your own laptop, not in the app.</p>
         <div class="actions">
           <a class="button" href="#get">Get GoalGuard</a>
-          <a class="button text" href="../README.md" data-repo="">Read the source</a>
+          <a class="button text" href="https://github.com/manthanpatel003/goalguard" data-repo="">Read the source</a>
         </div>
+        <p class="small quiet terms">For Android 10 and newer. Free and open source. Setting up takes a computer and a USB cable.</p>
+        <div class="clock" id="clock" role="timer" aria-labelledby="clock-label">
+          <p class="label" id="clock-label">Left in this session</p>
+          <p class="numerals" id="clock-time">5:00</p>
+          <div class="bars" id="clock-bars" aria-hidden="true"><span><b></b></span><span><b></b></span><span><b></b></span><span><b></b></span><span><b></b></span></div>
+        </div>
+        <p class="after" id="clock-after" aria-live="polite">This is what five minutes looks like. It started when you opened this page.</p>
       </div>
       <div class="phones">
         <figure class="phone">
           <picture>
             <source srcset="screenshots/home-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="screenshots/home.png" width="540" height="1170" alt="The Home screen: time left in this session as large numbers and five bars, then today and your rules">
+            <img src="screenshots/home.png" width="540" height="1170" fetchpriority="high" alt="The Home screen: time left in this session as large numbers and five bars, then today and your rules">
           </picture>
         </figure>
         <figure class="phone">
@@ -60,24 +78,24 @@
   <section class="band" id="how">
     <div class="wrap">
       <h2>How it works</h2>
-      <ol class="steps">
+      <ol class="steps" role="list">
         <li>
           <span class="n" aria-hidden="true">1</span>
           <h3>You set the limit</h3>
           <p>How long a day, how long at a time, and how long the break is. A new day starts at 3 AM, so staying up late does not buy a fresh hour.</p>
-          <div class="show"><p class="sentence">Instagram for <b>60</b> minutes a day, <b>5</b> at a time, then a <b>30</b> minute break.</p></div>
+          <div class="show"><p class="sentence">Instagram for <b>60</b> minutes a day, <b>5</b> at a time, then a <b>10</b> minute break.</p></div>
         </li>
         <li>
           <span class="n" aria-hidden="true">2</span>
           <h3>It counts, quietly</h3>
-          <p>Only while Instagram is open. It rests the rest of the time and never keeps your phone awake. A filled bar always means time you still have.</p>
-          <div class="show"><div class="bars" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b style="width:55%"></b></i><i><b style="width:0"></b></i><i><b style="width:0"></b></i></div></div>
+          <p>Only the time Instagram is open counts. GoalGuard looks a few times a minute while the screen is on, and every few seconds while Instagram is open or locked. It rests when the phone sleeps and never keeps it awake. A filled bar always means time you still have.</p>
+          <div class="show"><div class="bars" aria-hidden="true"><span><b></b></span><span><b></b></span><span><b style="width:55%"></b></span><span><b style="width:0"></b></span><span><b style="width:0"></b></span></div></div>
         </li>
         <li>
           <span class="n" aria-hidden="true">3</span>
           <h3>It stops you</h3>
           <p>The screen locks. Behind the lock waits your reminder, with a picture that is meant to be hard to look at, and one button.</p>
-          <div class="show"><p class="poster"><strong>You never get this back.</strong><span>Put it down. Go and build.</span></p></div>
+          <div class="show"><p class="poster"><strong>You never get this back.</strong> <span>Put it down. Go and build.</span></p></div>
         </li>
       </ol>
     </div>
@@ -85,41 +103,42 @@
 
   <section id="screens">
     <div class="wrap">
-      <h2>Every screen answers one question</h2>
+      <h2>Each screen answers one question</h2>
       <p class="lead">How much time do I have? What are my rules? Is it working? Nothing else competes for your attention.</p>
-      <div class="gallery">
-        <figure><img src="screenshots/home-break.png" width="540" height="1170" loading="lazy" alt="Home during a break, counting down to when Instagram opens again"><figcaption><strong>A break is a state, not an error</strong>It says when Instagram opens again.</figcaption></figure>
-        <figure><img src="screenshots/limits.png" width="540" height="1170" loading="lazy" alt="The Limits screen: one hour a day, five minutes at a time, a break, and a 3 AM fresh start"><figcaption><strong>Your rules in plain words</strong>With today and the last 7 days.</figcaption></figure>
-        <figure><img src="screenshots/websites.png" width="540" height="1170" loading="lazy" alt="The Websites screen: blocking is on, what is blocked, and what to know"><figcaption><strong>Websites</strong>What is blocked, and honestly what is not.</figcaption></figure>
-        <figure><img src="screenshots/protection.png" width="540" height="1170" loading="lazy" alt="Permissions and monitoring: lock strength shown as three bars, then what happens right now"><figcaption><strong>How strong the lock is</strong>Three bars, and what each means for you.</figcaption></figure>
+      <div class="gallery" tabindex="0" role="region" aria-label="Screens of the app">
+        <figure><img src="screenshots/home-break.png" width="540" height="1170" loading="lazy" decoding="async" alt="Home during a break, counting down to when Instagram opens again"><figcaption><strong>A break looks like a break</strong> <span>It says when Instagram opens again.</span></figcaption></figure>
+        <figure><img src="screenshots/limits.png" width="540" height="1170" loading="lazy" decoding="async" alt="The Limits screen: one hour a day, five minutes at a time, a break, and a 3 AM fresh start"><figcaption><strong>Your rules in plain words</strong> <span>With today and the last 7 days.</span></figcaption></figure>
+        <figure><img src="screenshots/websites.png" width="540" height="1170" loading="lazy" decoding="async" alt="The Websites screen: blocking is on, what is blocked, and what to know"><figcaption><strong>Websites</strong> <span>What is blocked, and what is not.</span></figcaption></figure>
+        <figure><img src="screenshots/protection.png" width="540" height="1170" loading="lazy" decoding="async" alt="The Protection page: lock strength shown as three bars, then what happens right now"><figcaption><strong>How strong the lock is</strong> <span>Three bars, and what each means for you.</span></figcaption></figure>
       </div>
     </div>
   </section>
 
   <section class="band" id="laptop">
     <div class="wrap">
-      <h2>Changed only from your laptop</h2>
+      <h2>Changed from your laptop, not on the phone</h2>
       <p class="lead">The phone has no control for the limits. A cable and a laptop are far enough away to outlast a weak moment.</p>
       <figure class="shot">
         <picture>
           <source srcset="screenshots/control-dark.png" media="(prefers-color-scheme: dark)">
-          <img src="screenshots/control.png" width="1280" height="1100" loading="lazy" alt="GoalGuard Control in a browser: the phone's time left, today and the last 7 days on the left; the limits as a sentence with numbers you can change on the right">
+          <img src="screenshots/control.png" width="1280" height="1100" loading="lazy" decoding="async" alt="GoalGuard Control in a browser: the phone's time left, today and the last 7 days on the left; the limits as a sentence with numbers you can change on the right">
         </picture>
       </figure>
       <div class="pair">
         <div>
           <h3>GoalGuard Control</h3>
-          <ul class="facts">
+          <ul class="facts" role="list">
             <li>A page on your own computer that shows the phone live through the USB cable.</li>
             <li>Change the limits, rewrite your reminder and see how it will look.</li>
             <li>Turn website blocking on, test it, or turn it off.</li>
+            <li>Take GoalGuard off the phone again, completely, whenever you decide to.</li>
             <li>Served to your computer only. No account, nothing over the internet, nothing stored.</li>
           </ul>
         </div>
         <figure class="shot">
           <picture>
             <source srcset="screenshots/control-connect-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="screenshots/control-connect.png" width="820" height="760" loading="lazy" alt="GoalGuard Control showing the four steps of connecting a phone, with the first two done">
+            <img src="screenshots/control-connect.png" width="820" height="760" loading="lazy" decoding="async" alt="GoalGuard Control showing the four steps of connecting a phone, with the first two done">
           </picture>
         </figure>
       </div>
@@ -128,25 +147,25 @@
 
   <section id="lock">
     <div class="wrap">
-      <h2>Three strengths of lock</h2>
+      <h2>Three lock strengths</h2>
       <p class="lead">Start with the weakest one that works for you. The app always shows which one is on.</p>
-      <ol class="levels">
+      <ol class="levels" role="list">
         <li>
-          <span class="level-bars" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
-          <h3>Reminder only</h3>
+          <span class="level-bars" aria-hidden="true"><span class="on"></span><span></span><span></span></span>
+          <h3><span class="hidden">Strength 1 of 3: </span>Reminder only</h3>
           <p>Your reminder covers Instagram when time is up. Nothing stops you from closing it, and the app says so.</p>
           <span class="tag">Set up on the phone</span>
         </li>
         <li>
-          <span class="level-bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>
-          <h3>Instant lock</h3>
-          <p>The screen locks the moment time is up. Adult websites are refused by Android's own Private DNS setting. Stop and Uninstall are greyed out.</p>
-          <span class="tag">One click on the laptop. The one to use</span>
+          <span class="level-bars" aria-hidden="true"><span class="on"></span><span class="on"></span><span></span></span>
+          <h3><span class="hidden">Strength 2 of 3: </span>Instant lock</h3>
+          <p>The screen locks the moment time is up. Adult websites are refused by Android's own Private DNS setting. Force stop and Uninstall are greyed out.</p>
+          <span class="tag">Recommended. One click on the laptop</span>
         </li>
         <li>
-          <span class="level-bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>
-          <h3>Full lock</h3>
-          <p>Android itself keeps Instagram shut and GoalGuard cannot be removed on the phone. Needs a phone with no accounts, so in practice a fresh one.</p>
+          <span class="level-bars" aria-hidden="true"><span class="on"></span><span class="on"></span><span class="on"></span></span>
+          <h3><span class="hidden">Strength 3 of 3: </span>Full lock</h3>
+          <p>Android itself keeps Instagram shut, and GoalGuard cannot be removed from the phone's Settings. Needs a phone with no accounts, so in practice one that was just factory reset.</p>
           <span class="tag">From the laptop. Tested on a virtual phone only</span>
         </li>
       </ol>
@@ -157,40 +176,97 @@
     <div class="wrap columns">
       <div>
         <h2>Private by design</h2>
-        <ul class="facts">
-          <li>The app has no internet permission. Nothing can leave your phone.</li>
+        <ul class="facts" role="list">
+          <li>The app has no internet permission. Nothing leaves your phone except to your own laptop, over the cable.</li>
           <li>No account, no server, no analytics.</li>
-          <li>Of Instagram it knows only when it is open. It never sees what you do inside it.</li>
-          <li>Only today's times are kept, on the phone.</li>
-          <li>With the website filter on, the filter service sees the names of websites your phone looks up. That is how DNS filtering works, and it is the only outside party.</li>
+          <li>About Instagram it knows one thing: when the app is open. It never reads what you do inside it.</li>
+          <li>GoalGuard keeps only today's times. The 7-day chart is read from Android's own record.</li>
+          <li>With website blocking on, the service that does the blocking (Cloudflare for Families unless you choose another) sees the names of the websites your phone looks up. That is how this kind of blocking works, and it is the only outside party.</li>
         </ul>
       </div>
       <div>
         <h2>What it will not do</h2>
-        <ul class="facts no">
-          <li>It is a promise to yourself with friction added, not a cage. A factory reset always removes it.</li>
+        <p class="aside">It is a promise to yourself with friction added, not a cage.</p>
+        <ul class="facts no" role="list">
+          <li>A factory reset always removes it. So does anyone with your unlocked phone and a computer.</li>
+          <li>Only the Instagram app is timed. Instagram in a browser is not.</li>
+          <li>A VPN or a browser's own secure DNS goes around website blocking.</li>
+          <li>Under Instant lock, changing the phone's date starts a new day. Full lock closes that.</li>
+          <li>Anything that can use Android's debugging connection can change the limits, including an adb app on the phone itself. Switching USB debugging off shuts that door.</li>
           <li>It never touches calls, emergency calls, updates or recovery.</li>
-          <li>A VPN or a browser's own secure DNS goes around the website filter.</li>
           <li>It limits you, on your phone, at your request. It is not for watching anyone else.</li>
         </ul>
+        <p class="aside"><a href="https://github.com/manthanpatel003/goalguard/blob/HEAD/docs/PROTECTION.md" data-repo="blob/HEAD/docs/PROTECTION.md">The known ways around, for each lock strength</a></p>
       </div>
     </div>
   </section>
 
-  <section class="get" id="get">
+  <section id="questions">
+    <div class="wrap narrow">
+      <h2>Questions</h2>
+      <div class="questions">
+        <details>
+          <summary>Does it work on an iPhone?</summary>
+          <p>No. GoalGuard is for Android 10 and newer. iPhones do not let an app do what it does.</p>
+        </details>
+        <details>
+          <summary>Can it limit other apps?</summary>
+          <p>Not yet. It times the Instagram app and nothing else. The source is open if you want to change that.</p>
+        </details>
+        <details>
+          <summary>Will my banking and payment apps keep working?</summary>
+          <p>With the recommended setup they should. Payment apps object to Accessibility services, and Instant lock set up from the laptop uses none. That was checked with one payment app on one phone, not with every bank. Some banking apps also refuse to open while USB debugging is on, so switch it off when you are done; the limits keep working without it.</p>
+        </details>
+        <details>
+          <summary>Do I need the laptop every day?</summary>
+          <p>No. The laptop is for setting up and for changing the limits, the reminder or website blocking. Day to day the phone works by itself.</p>
+        </details>
+        <details>
+          <summary>What does it do to my battery?</summary>
+          <p>Very little. It never keeps the phone awake, and while the phone sleeps it does nothing but start the new day at 3 AM. With the screen on it reads Android's own usage record a few times a minute, and every few seconds while Instagram is open, during a break and after the daily limit.</p>
+        </details>
+        <details>
+          <summary>How do I remove it?</summary>
+          <p>Connect the phone and choose <strong>Remove GoalGuard from this phone</strong> at the bottom of GoalGuard Control. It turns website blocking off, takes back GoalGuard's permission to lock the screen and uninstalls the app. The same steps by hand are in the README.</p>
+        </details>
+        <details>
+          <summary>Why can't I install it by tapping the file?</summary>
+          <p>The app is marked test-only. That does not mean unfinished: the mark keeps a recovery command working, so a computer can always take GoalGuard off again. The price is that Android only installs it from a computer, which GoalGuard Control does for you.</p>
+        </details>
+        <details>
+          <summary>Can I get around it?</summary>
+          <p>Yes, with effort, and the app is open about how. That is the point of the laptop: getting around it takes long enough for the urge to pass. If you need something you cannot get around, this is not it.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="band get" id="get">
     <div class="wrap">
       <h2>Get GoalGuard</h2>
-      <p class="lead">Free and open source. You need an Android phone, a computer with Python, and a USB cable.</p>
+      <p class="lead">Free and open source. Setting up takes about ten minutes, once.</p>
+      <div class="setup">
       <ol>
-        <li><span>Download <strong>GoalGuard-Control</strong> from the <a href="../README.md" data-repo="releases/latest">Releases page</a> and unzip it.</span></li>
-        <li><span>Add Google's Android platform-tools: put the <code>platform-tools</code> folder inside the <code>control</code> folder.</span></li>
-        <li><span>Start GoalGuard Control and follow its steps. It installs the app on your phone.</span></li>
-        <li><span>Open GoalGuard on the phone and go through its three short setup screens.</span></li>
-        <li><span>On the laptop page, under Websites, choose <strong>Turn blocking on</strong>.</span></li>
+        <li><span>Download <strong>GoalGuard-Control</strong> from the <a href="https://github.com/manthanpatel003/goalguard/releases/latest" data-repo="releases/latest">Releases page</a> and unzip it.</span></li>
+        <li><span>Download Google's <a href="https://developer.android.com/tools/releases/platform-tools">Android platform-tools</a>, unzip them, and put the <code>platform-tools</code> folder inside the <code>control</code> folder.</span></li>
+        <li><span>Start GoalGuard Control. On Windows, double-click <code>GoalGuard Control.cmd</code>. On a Mac or Linux, run <code>./goalguard-control.sh</code>.</span></li>
+        <li><span>Follow the steps on its page. You will switch on USB debugging on the phone, and the page installs the app.</span></li>
+        <li><span>Open GoalGuard on the phone and go through its three short setup screens. On the last one, do the first four steps and leave <strong>Website blocking</strong> and <strong>Can't be stopped</strong> to the laptop.</span></li>
+        <li><span>In GoalGuard Control, under Websites, choose <strong>Turn blocking on</strong>. That is Instant lock, and the phone now says <strong>You're protected</strong>.</span></li>
       </ol>
+      <aside class="need" aria-labelledby="need-title">
+        <h3 id="need-title">You need</h3>
+        <ul role="list">
+          <li><strong>An Android phone</strong> <span>Android 10 or newer.</span></li>
+          <li><strong>A computer</strong> <span>Windows, Mac or Linux, with <a href="https://www.python.org/downloads/">Python</a> 3.9 or newer.</span></li>
+          <li><strong>A USB cable that carries data</strong> <span>A charging-only cable will not do.</span></li>
+        </ul>
+        <p>Nothing to sign up for. Every release comes with a list of checksums, so you can check what you downloaded.</p>
+      </aside>
+      </div>
       <div class="actions">
-        <a class="button" href="../README.md" data-repo="releases/latest">Download</a>
-        <a class="button text" href="PROTECTION.md" data-repo="blob/HEAD/docs/PROTECTION.md">Read about the lock strengths</a>
+        <a class="button" href="https://github.com/manthanpatel003/goalguard/releases/latest" data-repo="releases/latest">Download</a>
+        <a class="button text" href="https://github.com/manthanpatel003/goalguard#get-started" data-repo="#get-started">The same steps, with troubleshooting</a>
       </div>
     </div>
   </section>
@@ -198,25 +274,30 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p>GoalGuard is open source under the MIT licence.</p>
-    <p><a href="../README.md" data-repo="">Source</a> · <a href="../SECURITY.md" data-repo="blob/HEAD/SECURITY.md">Security</a> · <a href="../CONTRIBUTING.md" data-repo="blob/HEAD/CONTRIBUTING.md">Contributing</a></p>
+    <p>GoalGuard is open source under the MIT licence. It is not affiliated with Instagram or Meta.</p>
+    <p><a href="https://github.com/manthanpatel003/goalguard" data-repo="">Source</a> · <a href="https://github.com/manthanpatel003/goalguard/blob/HEAD/docs/PROTECTION.md" data-repo="blob/HEAD/docs/PROTECTION.md">Lock strengths</a> · <a href="https://github.com/manthanpatel003/goalguard/blob/HEAD/SECURITY.md" data-repo="blob/HEAD/SECURITY.md">Security</a> · <a href="https://github.com/manthanpatel003/goalguard/blob/HEAD/CONTRIBUTING.md" data-repo="blob/HEAD/CONTRIBUTING.md">Contributing</a></p>
   </div>
 </footer>
 
 <script>
-// Nothing here talks to a server. Two small things: the links, and the five-minute clock.
+// Nothing here talks to a server. Three small things: the theme, the links of a copy, and the five-minute clock.
 (() => {
   'use strict';
-  // ?theme=light or ?theme=dark shows that theme whatever the computer is set to.
+  // ?theme=light or ?theme=dark shows that theme whatever the computer is set to, pictures included.
   const theme = new URLSearchParams(location.search).get('theme');
-  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
-  // On GitHub Pages (name.github.io/project) the links point at the project's repository. Opened from a
-  // checkout they stay as they are and open the files next to this page.
+  if (theme === 'light' || theme === 'dark') {
+    document.documentElement.dataset.theme = theme;
+    for (const source of document.querySelectorAll('picture source')) {
+      if (theme === 'dark') source.media = 'all'; else source.remove();
+    }
+  }
+  // The links point at the project's own repository. A copy published by someone else (name.github.io/project)
+  // points at that copy's repository instead.
   const owner = location.hostname.match(/^([^.]+)\.github\.io$/);
   const project = location.pathname.split('/')[1];
   if (owner && project) {
     for (const link of document.querySelectorAll('a[data-repo]')) {
-      link.href = 'https://github.com/' + owner[1] + '/' + project + '/' + link.dataset.repo;
+      link.href = 'https://github.com/' + owner[1] + '/' + project + (link.dataset.repo.startsWith('#') ? '' : '/') + link.dataset.repo;
     }
   }
 

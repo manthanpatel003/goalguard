@@ -62,7 +62,7 @@ function Start-Setup {
     $out = (& $adb -s $Serial shell "dpm set-device-owner com.goalguard.app/.AdminReceiver 2>&1") -join ' '
     if ($out -notmatch 'Success') { Write-Host "Android refused, nothing was changed. If the phone has just started, wait a minute and try again. Android said: $(($out -split '\s+at com\.')[0])"; $script:failed = $true; return }
     & $adb -s $Serial shell appops set com.goalguard.app GET_USAGE_STATS allow
-    Write-Host 'GoalGuard now manages this phone. To undo it: goalguard.ps1 release'
+    Write-Host 'GoalGuard now manages this phone. To undo it: & ".\GoalGuard limits.cmd" release'
 }
 
 $failed = $false

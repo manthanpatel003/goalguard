@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">How long you used Instagram today, and what is left</string>
+    <string name="widget_today_title">Instagram today</string>
+    <string name="widget_week_title">Instagram, last 7 days</string>
+    <!-- Sample numbers. Shown only where Android previews the widgets before they are placed. -->
+    <string name="widget_sample_time">17 min</string>
+    <string name="widget_sample_status">43 min left of 1 h</string>
+    <string name="widget_sample_limit">Limit 1 h</string>
     <string name="week_description">Your Instagram time for each of the last 7 days</string>
     <string name="guard_summary">Locks your screen at a blocked site or when Instagram is finished</string>
     <string name="guard_description">GoalGuard notices when Instagram opens when your time is up, and reads the website address in Chrome and Brave to spot blocked sites. It then closes that tab and locks your screen. It saves and sends nothing, and cannot see any other app.</string>

@@ -23,13 +23,16 @@ fun WebsitesScreen(
     }
     AnimatedContent(state.filterOn, transitionSpec = { fadeIn(Motion.effects()) togetherWith fadeOut(Motion.effects()) }, label = "filter") { on ->
         Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            if (on) {
+            if (on && state.filterPaused && !state.fullLock) {
+                StatusLine("Blocking is paused on this network", Tone.ATTENTION)
+                Supporting("This network left your phone without internet while blocking was on, so GoalGuard stepped aside. It tries again by itself, and at once on a network it has not met.")
+            } else if (on) {
                 StatusLine("Blocking is on", Tone.GOOD)
                 if (state.fullLock) {
                     Supporting("Chrome and Brave refuse to open blocked websites themselves. GoalGuard doesn't look at your screen.")
                     SecondaryButton("Test it", onTest)
                 } else if (state.filtered) {
-                    Supporting("Your phone refuses adult websites in nearly every browser and app, using Android's own Private DNS setting. GoalGuard doesn't look at your screen, and switches the filter back on if it is turned off.")
+                    Supporting("Your phone refuses adult websites in nearly every browser and app, using Android's own Private DNS setting. GoalGuard doesn't look at your screen, and switches blocking back on if someone turns it off.")
                 } else {
                     Supporting("Open a blocked website in Chrome or Brave and its tab closes and your screen locks. Your reminder is waiting when you unlock.")
                     SecondaryButton("Test it. My screen will lock", onTest)
@@ -51,17 +54,18 @@ fun WebsitesScreen(
     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         SectionHeader("Blocked")
         RowGroup {
-            if (state.filtered) GroupRow("Adult websites", "The list is kept by the filter service, Cloudflare for Families", GoalIcons.Lock)
-            else for (site in DomainRules.blocked) GroupRow(site, "Always, with every page on it", GoalIcons.Lock)
+            // No icons here: an icon on a row means it opens a page.
+            if (state.filtered) GroupRow("Adult websites", "The list is kept by Cloudflare for Families, the service that does the blocking")
+            else for (site in DomainRules.blocked) GroupRow(site, "Always, with every page on it")
             if (state.filtered) GroupRow("Switching it off", "Only from your laptop", GoalIcons.Laptop) { onOpen(Routes.LAPTOP) }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
         SectionHeader("Good to know")
         if (state.filtered) {
-            Fact("The filter service sees the names of websites your phone looks up, but not the pages. GoalGuard itself has no internet access.")
-            Fact("Instagram's website isn't blocked this way. A VPN, or a browser's own secure DNS, can get around the filter.")
-            Fact("If a network doesn't work with the filter, it pauses there so you keep your internet.")
+            Fact("Cloudflare sees the names of the websites your phone looks up, but not the pages. GoalGuard itself has no internet access.")
+            Fact("Instagram's website isn't blocked this way. A VPN, or a browser's own secure DNS, can get around the blocking.")
+            Fact("If a network doesn't work with the blocking, it pauses there so you keep your internet.")
             return@Column
         }
         Fact(if (state.fullLock) "No website address is read, and GoalGuard has no internet access." else "Only the website address is read. Nothing is saved, and GoalGuard has no internet access.")

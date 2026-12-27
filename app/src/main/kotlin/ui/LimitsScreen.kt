@@ -26,7 +26,14 @@ fun LimitsScreen(state: AppState?, onOpen: (String) -> Unit) = Page {
     PageTitle("Limits")
     Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
         Rule(formatDuration(limits.dailyMs), "a day", "All the Instagram you get from one ${resetClock()} to the next.")
-        Rule(formatDuration(limits.sessionMs), "at a time", "Then your screen locks and your reminder is waiting.")
+        Rule(
+            formatDuration(limits.sessionMs), "at a time",
+            when (state?.lockLevel) {
+                3 -> "Then Instagram can't be opened until the break is over."
+                1 -> if (SetupStep.OVERLAY in state.missing) "Then a notification shows your reminder." else "Then your reminder covers Instagram."
+                else -> "Then your screen locks and your reminder is waiting."
+            },
+        )
         Rule(formatDuration(limits.breakMs), "break", "After every session, before Instagram opens again.")
         Rule(resetClock(), "fresh start", "Staying up past midnight doesn't buy a new day.")
     }

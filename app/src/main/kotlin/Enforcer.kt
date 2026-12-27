@@ -47,8 +47,8 @@ object Enforcer {
         val store = Store(context)
         val limits = store.limits
         val now = System.currentTimeMillis()
-        val today = goalDay().toString()
-        if (LimitPolicy.isDayOver(usage.usedMs, store.lockedDay, today, limits) && store.lockedDay != today) store.lockedDay = today
+        val today = goalDay()
+        if (LimitPolicy.locksToday(usage.usedMs, usage.day, today, limits) && store.lockedDay != today.toString()) store.lockedDay = today.toString()
         val breakUntil = LimitPolicy.session(usage.spans, now, limits).breakUntil
         if (breakUntil != 0L) store.breakUntil = breakUntil
         val block = store.block(now)

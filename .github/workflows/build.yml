@@ -16,31 +16,49 @@ jobs:
   app:
     name: Android app
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Test and build
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Test, check and build
+        # The release build is here so a change that breaks code shrinking is caught before a release.
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - name: The app must not be able to use the internet
         run: |
-          chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug
-      - uses: actions/upload-artifact@v4
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
+            # Read first, then search: a check that could not read the APK must fail, not pass.
+            perms=$("$aapt2" dump permissions "$apk")
+            if ! grep -q '^package: com.goalguard.app' <<<"$perms"; then
+              echo "::error::The permissions of $apk could not be read."
+              exit 1
+            fi
+            if grep -q 'android.permission.INTERNET' <<<"$perms"; then
+              echo "::error::$apk asks for the INTERNET permission. GoalGuard promises not to."
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v7
         with:
           name: GoalGuard-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-report
-          path: app/build/reports/tests
+          name: reports
+          path: app/build/reports
 
   laptop:
     name: Laptop page (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -49,12 +67,25 @@ jobs:
           - {os: windows-latest, python: '3.9'}
           - {os: windows-latest, python: '3.13'}
           - {os: ubuntu-latest, python: '3.13'}
+          - {os: macos-latest, python: '3.13'}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - name: Test
         run: python -m unittest discover -s laptop/control/tests -v
       - name: Check the page's script
         run: node --check laptop/control/web/app.js
+      - name: The launcher starts (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call "laptop\GoalGuard Control.cmd" --version
+      - name: The launcher starts (Mac and Linux)
+        if: runner.os != 'Windows'
+        run: ./laptop/goalguard-control.sh --version
+      - name: The project page uses the same colours as the laptop page
+        if: runner.os == 'Linux'
+        run: cmp laptop/control/web/tokens.css docs/assets/tokens.css

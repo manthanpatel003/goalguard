@@ -1,6 +1,6 @@
 # Design system
 
-One system for the phone app, its widgets, the laptop page and the project page.
+One system for the phone app, its widgets, GoalGuard Control and the project page.
 
 ## The idea: bars
 
@@ -8,16 +8,16 @@ Time is drawn as bars, and **a filled bar always means "still left"**. They empt
 
 | Bars | Mean | Where |
 |---|---|---|
-| Five | The minutes of one session | Home, the brand mark, the app icon, the laptop page |
-| One block per session | Today's allowance | Home, Limits, the today widget, the laptop page |
-| Seven | The last 7 days, with the limit as a dashed line | Limits, the weekly widget, the laptop page |
-| Three | How strong the lock is | Permissions and monitoring, the laptop page |
+| Five | The minutes of one session | Home, the brand mark, the app icon, GoalGuard Control |
+| One block per session | Today's allowance | Home, Limits, the today widget, GoalGuard Control |
+| Seven | The last 7 days, with the limit as a dashed line | Limits, the weekly widget, GoalGuard Control |
+| Three | How strong the lock is | Protection, GoalGuard Control |
 
 Nothing else decorates the app. The largest thing on any screen is the answer to "how much time do I have".
 
 ## What comes first
 
-Home answers, in this order: time left, whether protection is running, the one next thing to do, today, your rules.
+Home answers, in this order: whether protection is running, time left, the one next thing to do, today, your rules.
 A break and the end of the day are their own states with their own words, never an error.
 
 ## Colour
@@ -41,8 +41,9 @@ and is meant to be hard to look at.
 
 ### The same colours on the web
 
-`laptop/control/web/tokens.css` lists every colour as `light-dark(light, dark)`. `TokensTest` fails the build if a
-value differs from `Theme.kt`, and `docs/assets/tokens.css` must be an exact copy.
+`laptop/control/web/tokens.css` lists every colour as `light-dark(light, dark)`, with the same values once more for
+browsers that do not know `light-dark`. `TokensTest` fails the build if a value differs from `Theme.kt`, and
+`docs/assets/tokens.css` must be an exact copy, which the build checks too.
 
 ## Type
 
@@ -81,7 +82,7 @@ slide. Everything follows Android's "Remove animations" setting and the browser'
 ## Layout
 
 Below 600dp wide: a navigation bar. From 600dp: a navigation rail, and Home shows a second column with the week
-instead of stretching. Text width is capped. The laptop page keeps the phone's live picture on the left and what can be
+instead of stretching. Text width is capped. GoalGuard Control keeps the phone's live picture on the left and what can be
 changed on the right, and becomes one column on a narrow window.
 
 ## Accessibility
@@ -91,7 +92,8 @@ custom drawings carry descriptions, and nothing depends on a gesture.
 
 ## Kept on purpose
 
-- **No switch in the app for the limits or the website filter.** Changing them takes a cable and a laptop. That
-  distance is the feature.
+- **No switch in the app for the limits.** Changing them takes a cable and a laptop. That distance is the feature.
+- **A destructive button looks like one.** Remove GoalGuard is the only red button, and it asks first, with the safe
+  answer already in focus.
 - **The name of a blocked website is never shown on Home**, because other people see that screen.
 - **The warning screen is harsh.** Its owner asked it to be.

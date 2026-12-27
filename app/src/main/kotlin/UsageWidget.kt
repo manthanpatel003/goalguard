@@ -97,7 +97,7 @@ object Widgets {
         setTextColor(R.id.time, if (s.access && s.minutes > s.limits.dailyMin) OVER else WHITE)
         setTextViewText(R.id.status, when {
             !s.access -> "Tap to turn on"
-            s.block == Block.DAY -> "Done until 3 AM"
+            s.block == Block.DAY -> "Done until ${resetClock()}"
             s.block == Block.BREAK -> "Break until ${formatClock(s.breakUntil)}"
             else -> "${formatDuration(left)} left of ${formatDuration(s.limits.dailyMs)}"
         })

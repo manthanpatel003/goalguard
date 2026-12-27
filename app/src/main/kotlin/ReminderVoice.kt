@@ -54,10 +54,13 @@ class ReminderVoice(private val context: Context, private val onState: (VoiceSta
     }
 
     fun stop() {
-        val engine = tts ?: return
-        tts = null
-        engine.setOnUtteranceProgressListener(null)
-        engine.shutdown()
-        finished(VoiceState.IDLE)
+        tts?.let { engine ->
+            tts = null
+            engine.setOnUtteranceProgressListener(null)
+            engine.shutdown()
+            audio.abandonAudioFocusRequest(focus)
+        }
+        // Also when nothing was speaking: "your phone is on silent" was about one try, and does not stay.
+        onState(VoiceState.IDLE)
     }
 }
