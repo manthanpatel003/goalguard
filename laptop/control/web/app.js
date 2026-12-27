@@ -480,7 +480,7 @@
     filterOn = phone.mode === 'filter';
     if (filterOn && phone.paused) {
       [text, tone] = ['Blocking is paused on this network', 'attention'];
-      note = "The network the phone is on left it without internet while blocking was on, so GoalGuard stepped aside. It tries again every 10 minutes, and at once on any other network.";
+      note = "The network the phone is on left it without internet while blocking was on, so GoalGuard stepped aside. It tries again by itself, and at once on any other network.";
     }
     setStatus($('filter-status'), $('filter-text'), text, tone);
     setText($('filter-note'), note);
