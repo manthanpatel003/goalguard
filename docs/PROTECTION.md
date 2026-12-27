@@ -34,9 +34,11 @@ In GoalGuard Control, under Websites, choose **Turn blocking on**. This does two
 Things to know:
 
 - After GoalGuard locks the screen, Android asks for your PIN or pattern once, not your fingerprint.
-- On a network that does not work with Private DNS, GoalGuard notices within about 20 seconds and pauses blocking so
-  the phone keeps its internet. It tries again every 10 minutes, and at once on any other network. The app and
-  GoalGuard Control both say "paused" while this lasts.
+- When a network gives the phone no internet for about 20 seconds, GoalGuard pauses blocking, because some networks
+  do not work with Private DNS and blocking may be the cause. As soon as the internet is back, blocking returns. If
+  the internet then goes again within minutes, the network is taken to refuse blocking: blocking stays paused there
+  and is tried again after 10 minutes, then 20, then 40, then once an hour. Any other network starts with blocking
+  on. The app and GoalGuard Control both say "paused" while this lasts.
 - During a phone call the screen is not locked. The reminder still opens.
 - The blocking service sees the names of the websites the phone looks up.
 - Android requires a small permanent notification for the service that counts the time.
@@ -139,7 +141,10 @@ On a virtual phone running plain Android 16 with a stand-in Instagram.
 | Restart of the phone | Correct | Rules kept |
 | GoalGuard's process killed | Back within seconds | Back within 2 s |
 | Blocking switched off by hand | Put back at once | |
-| Network that does not work with Private DNS | Paused after about 20 s, back later | |
+| Network that does not work with Private DNS | Paused after 24 s, tried once more, paused again at 42 s; next try 10 minutes later | |
+| Network without internet that gets it back | Paused after 25 s, blocking back 6 s after the internet | |
+| Instagram open across 3 AM | One session: the lock came 2 minutes after opening, not 2 minutes after 3 AM | |
+| Handing the count over without the battery exemption | Counting went on after blocking was turned on from the laptop | Counting went on after leaving Full lock |
 | Force stop, uninstall, clear data | Greyed out | Refused |
 | Leaving | Old DNS setting back, permission removed | Everything undone, can be uninstalled |
 | Battery | Too little processor time to measure with Instagram closed; no wake lock | The same |

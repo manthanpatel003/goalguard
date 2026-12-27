@@ -20,7 +20,7 @@ All sources are in `app/src/main/kotlin`, package `com.goalguard.app`.
 
 | File | Holds |
 |---|---|
-| `Rules.kt` | `Limits`, the day that starts at 3 AM (`RESET_HOUR`), `LimitPolicy` (sessions, breaks, how long the monitor may rest), `DomainRules`, the words for times |
+| `Rules.kt` | `Limits`, the day that starts at 3 AM (`RESET_HOUR`), `LimitPolicy` (sessions, breaks, how long the monitor may rest), `FilterFallback` (when blocking steps aside on a network and when it returns), `DomainRules`, the words for times |
 | `LaptopLink.kt` | The connection steps, the status answer for the laptop (`PhoneStatus`), reminder decoding |
 | `SetupStep.kt` | Each permission: what it is for, what is lost without it, and the Android screen that grants it |
 
@@ -32,7 +32,7 @@ All sources are in `app/src/main/kotlin`, package `com.goalguard.app`.
 | `MonitorService.kt` | `Monitor` is the loop that counts and applies the limit. It runs inside whichever service the lock strength uses, and never holds the phone awake |
 | `Enforcer.kt` | Decides whether Instagram is locked now. Locks the screen as device admin, or suspends Instagram as Device Owner. Holds `release`, which undoes everything |
 | `Reminder.kt`, `InterventionActivity.kt` | The warning screen, or a notification when Android will not let it open |
-| `WebFilter.kt` | Website blocking: sets Android's Private DNS, puts it back if changed, pauses on networks that do not work with it |
+| `WebFilter.kt` | Website blocking: sets Android's Private DNS, puts it back if changed, and follows `FilterFallback` on networks that do not work with it |
 | `GuardService.kt` | Optional Accessibility mode: sees Instagram or a blocked address open in Chrome or Brave, closes the tab, locks |
 | `OwnerService.kt` | Device Owner mode: Android keeps this service running without a notification |
 | `Store.kt` | SharedPreferences: limits, reminder, today's Instagram spans, locks, the last laptop change. No history of anything else, and written only when a value changes |

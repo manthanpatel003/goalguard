@@ -25,6 +25,21 @@ A round of fixes after four independent reviews of 0.5.0, and a much smaller dow
   needs a tap on the phone.
 - GoalGuard Control started in the background of a terminal could not reach the phone.
 - In GoalGuard Control the keyboard focus now follows the page when it changes from connecting to the live view.
+- Instagram left open across 3 AM started a new session at 3 AM. It is now one session, so the break comes when it
+  should.
+- When website blocking had stepped aside on a network, for a sign-in page or a weak signal, it stayed off for up to
+  ten minutes after the internet was back. It now returns within seconds.
+- On a network that refuses private DNS, the internet dropped for twenty seconds every ten minutes. Tries are now
+  shorter, and rarer each time: after ten minutes, twenty, forty, then once an hour.
+- Turning website blocking on from the laptop while Accessibility access did the work, or leaving Full lock, could
+  leave nothing counting on a phone that may close GoalGuard in the background. The hand-over now happens before the
+  old way is given up.
+- A phone that was set up from the terminal was not told when GoalGuard had stopped.
+- With Accessibility blocking, an address with a second "://" in it could get a blocked page past the check, or get
+  a harmless page closed.
+- The widgets show the new day at 3 AM even when GoalGuard was closed.
+- Where the reminder may not open over Instagram, its notification goes away when the break is over.
+- "Your phone is on silent" under the voice button stayed after one try.
 
 ### Added
 - **Remove GoalGuard** in GoalGuard Control: turns website blocking off, takes back the permission to lock the screen
@@ -43,6 +58,8 @@ A round of fixes after four independent reviews of 0.5.0, and a much smaller dow
 - Settings has a **Protection** page in place of "Permissions and monitoring", and says in each lock strength what
   happens when your time is up.
 - GoalGuard writes to the phone's storage only when something changes, not on every check.
+- With the screen off GoalGuard waits for the screen. It used to look every five minutes whenever the phone was awake,
+  for instance while charging.
 - Nothing GoalGuard stores is included in Android's cloud backup or in a transfer to a new phone.
 - The warning screen and Home fit at large text sizes and on short screens.
 - On wide screens the side rail keeps showing where you are, and stays clear of a camera cutout.

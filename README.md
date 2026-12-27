@@ -136,7 +136,7 @@ See [docs/PROTECTION.md](docs/PROTECTION.md).
 | "Turn blocking on" is refused | Some phones need one more switch in Developer options: **Disable permission monitoring** (Xiaomi and others call it "USB debugging (Security settings)"). Then try again. |
 | The update is refused | The new build has a different key. Choose **Remove GoalGuard from this phone**, then install. |
 | The screen locks, and Android wants the PIN or pattern, not the fingerprint | That is Android's rule after an app locks the screen. It asks once. |
-| Websites stopped loading on one Wi-Fi | That network does not work with Private DNS. GoalGuard notices within about 20 seconds and pauses blocking there. |
+| Websites stopped loading on one Wi-Fi | That network does not work with Private DNS. GoalGuard notices within the first minute and pauses blocking there. |
 | A banking app refuses to open | Some refuse while USB debugging is on. Switch it off when you are done; GoalGuard does not need it day to day. |
 | The limit stopped by itself | The phone closed GoalGuard to save battery. Open GoalGuard, go to Settings, Protection, and turn on **Keep running**. |
 
